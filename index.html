@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-  <title>BiBi 森林番茄钟</title>
+  <title>TO-DO-MAO</title>
 
   <!-- PWA & iOS Web App Meta -->
-  <meta name="description" content="蓝白日式 32-bit 像素森林小木屋番茄钟，含像素蓝猫交互、25/5/20 节奏、待办清单与真实猫叫提醒。" />
+  <meta name="description" content="你家的猫番茄钟。" />
   <meta name="theme-color" content="#EAF3FF" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -28,13 +28,13 @@
       <div class="brand">
         <img class="brand-icon" src="./assets/favicon-32.png" alt="像素蓝猫头像" width="38" height="38" />
         <div>
-          <h1 class="brand-title">BiBi 森林番茄钟</h1>
+          <h1 class="brand-title">TO-DO-MAO</h1>
           <p class="brand-subtitle" id="headerDate">今日专注</p>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <button class="icon-btn" id="meowTestBtn" type="button" title="试听猫叫声" aria-label="试听猫叫声">
+        <button class="icon-btn" id="meowTestBtn" type="button" title="喵" aria-label="喵">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
             <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
             <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
@@ -183,7 +183,7 @@
           <div class="empty-icon" aria-hidden="true">
             <img src="./assets/favicon-32.png" alt="" width="36" height="36" />
           </div>
-          <p>写下一件小事，去木屋中央叫猫猫陪你专注吧</p>
+          <p>写下一件小事，去木屋中央叫猫陪你专注吧</p>
         </div>
 
         <div class="mini-guide">
@@ -193,7 +193,7 @@
     </main>
 
     <footer class="footer-note">
-      <span>BiBi's Garage · 32-bit 像素美术参考 agent-sprite-forge 纯代码绘制 · 猫叫音频：Silas (CC BY-SA 3.0)</span>
+      <span>BiBi's Garage · TO-DO-MAO· 猫叫音频：Silas (CC BY-SA 3.0)</span>
     </footer>
   </div>
 
@@ -203,7 +203,7 @@
       <div class="modal-icon-circle" aria-hidden="true">
         <img src="./assets/favicon-32.png" alt="" width="48" height="48" />
       </div>
-      <h2 class="modal-title" id="alertTitle">喵～时间到啦！</h2>
+      <h2 class="modal-title" id="alertTitle">耍起！</h2>
       <p class="modal-desc" id="alertDesc">你已完成 25 分钟专注，起身喝口水、休息 5 分钟吧。</p>
       <div class="modal-actions">
         <button class="btn-primary modal-primary" id="alertActionBtn" type="button">开始休息</button>
@@ -227,8 +227,8 @@
 
       <div class="setting-row">
         <div>
-          <div class="setting-name">真实猫叫提醒</div>
-          <div class="setting-desc">时间结束时播放真实猫咪叫声</div>
+          <div class="setting-name">猫叫</div>
+          <div class="setting-desc">时间结束时猫叫</div>
         </div>
         <label class="pixel-switch">
           <input type="checkbox" id="soundToggle" checked />
@@ -264,7 +264,7 @@
       </div>
 
       <button class="btn-secondary-wide" id="modalMeowBtn" type="button">
-        试听真实猫叫声
+        叫一声
       </button>
 
       <p class="ios-tip">iPhone 提示：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」，即可把像素蓝猫番茄钟放到桌面全屏使用。</p>
