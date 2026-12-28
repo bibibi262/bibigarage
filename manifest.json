@@ -1,15 +1,20 @@
 {
-  "name": "BiBi 番茄钟",
+  "name": "BiBi 森林番茄钟",
   "short_name": "番茄钟",
-  "description": "iOS 蓝白色简约番茄钟，支持 25/5/20 节奏、待办清单与真实猫叫提醒。",
+  "description": "蓝白日式 32-bit 像素森林小木屋番茄钟，含像素蓝猫交互、25/5/20 节奏、待办清单与真实猫叫提醒。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f2f6fc",
-  "theme_color": "#007aff",
+  "background_color": "#eaf3ff",
+  "theme_color": "#1b76ff",
   "lang": "zh-CN",
   "icons": [
+    {
+      "src": "./assets/favicon-32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
     {
       "src": "./assets/icon-180.png",
       "sizes": "180x180",

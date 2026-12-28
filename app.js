@@ -2,13 +2,29 @@
   'use strict';
 
   const STORAGE_KEY = 'bibi_pomodoro_v1';
-  const RING_RADIUS = 112;
-  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
   const MODES = {
-    focus: { label: '专注中', minutes: 25, isBreak: false, startText: '开始专注' },
-    shortBreak: { label: '短休息', minutes: 5, isBreak: true, startText: '开始短休' },
-    longBreak: { label: '大休息', minutes: 20, isBreak: true, startText: '开始大休' }
+    focus: {
+      label: '专注中',
+      badge: '森林小木屋 · 晴',
+      minutes: 25,
+      isBreak: false,
+      startText: '呼唤猫猫开始',
+    },
+    shortBreak: {
+      label: '短休息',
+      badge: '森林散步 · 蝴蝶午后',
+      minutes: 5,
+      isBreak: true,
+      startText: '开始短休',
+    },
+    longBreak: {
+      label: '大休息',
+      badge: '森林晚风 · 萤火虫夜',
+      minutes: 20,
+      isBreak: true,
+      startText: '开始大休',
+    },
   };
 
   function getTodayKey() {
@@ -25,13 +41,12 @@
     return `${d.getMonth() + 1}月${d.getDate()}日 · ${weekdays[d.getDay()]}`;
   }
 
-  // Default state
   const defaultState = {
     mode: 'focus',
     remainingMs: 25 * 60 * 1000,
     isRunning: false,
     targetEndTime: null,
-    cycleCount: 0, // 0..3 within a round of 3 focus sessions
+    cycleCount: 0,
     todayKey: getTodayKey(),
     todayCount: 0,
     todayMinutes: 0,
@@ -40,8 +55,8 @@
     settings: {
       sound: true,
       notify: false,
-      fastMode: false
-    }
+      fastMode: false,
+    },
   };
 
   function loadState() {
@@ -52,7 +67,7 @@
       const merged = {
         ...structuredClone(defaultState),
         ...parsed,
-        settings: { ...defaultState.settings, ...(parsed.settings || {}) }
+        settings: { ...defaultState.settings, ...(parsed.settings || {}) },
       };
       if (merged.todayKey !== getTodayKey()) {
         merged.todayKey = getTodayKey();
@@ -73,15 +88,18 @@
   let nextPendingMode = null;
   let meowRepeatTimer = null;
 
-  // Elements
   const el = {
     headerDate: document.getElementById('headerDate'),
     segButtons: Array.from(document.querySelectorAll('.seg-btn')),
+    cabinCanvas: document.getElementById('cabinCanvas'),
+    catBubble: document.getElementById('catBubble'),
+    cabinHint: document.getElementById('cabinHint'),
+    stageBadgeText: document.getElementById('stageBadgeText'),
     activeTaskText: document.getElementById('activeTaskText'),
-    ringProgress: document.getElementById('ringProgress'),
     modeBadge: document.getElementById('modeBadge'),
     timeDisplay: document.getElementById('timeDisplay'),
     endTimeText: document.getElementById('endTimeText'),
+    progressBarFill: document.getElementById('progressBarFill'),
     cycleDots: Array.from(document.querySelectorAll('.cycle-dot')),
     cycleLabel: document.getElementById('cycleLabel'),
     startPauseBtn: document.getElementById('startPauseBtn'),
@@ -112,10 +130,9 @@
     alertDesc: document.getElementById('alertDesc'),
     alertActionBtn: document.getElementById('alertActionBtn'),
     alertDismissBtn: document.getElementById('alertDismissBtn'),
-    toast: document.getElementById('toast')
+    toast: document.getElementById('toast'),
   };
 
-  el.ringProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
   el.headerDate.textContent = formatHeaderDate();
 
   function saveState() {
@@ -141,7 +158,6 @@
     }, 2200);
   }
 
-  // Unlock iOS Safari audio on first user gesture
   function unlockAudio() {
     if (audioUnlocked || !el.meowAudio) return;
     try {
@@ -182,7 +198,7 @@
       el.meowAudio.muted = false;
       el.meowAudio.currentTime = 0;
       el.meowAudio.play().catch(() => {
-        // Fallback softly if autoplay blocked
+        // Ignore if autoplay blocked before user gesture
       });
       count += 1;
       if (count < times) {
@@ -224,15 +240,15 @@
     const modeCfg = MODES[state.mode];
     const totalMs = getModeDurationMs(state.mode);
     const clampedRemaining = Math.max(0, Math.min(state.remainingMs, totalMs));
-    const progress = totalMs > 0 ? 1 - clampedRemaining / totalMs : 0;
-    const offset = RING_CIRCUMFERENCE * (1 - progress);
+    const progressPct = totalMs > 0 ? Math.min(100, Math.max(0, (1 - clampedRemaining / totalMs) * 100)) : 0;
 
     document.body.classList.toggle('is-break', modeCfg.isBreak);
-    el.ringProgress.style.strokeDashoffset = String(offset);
+    el.progressBarFill.style.width = `${progressPct}%`;
+    el.stageBadgeText.textContent = modeCfg.badge;
 
     const timeStr = formatTime(clampedRemaining);
     el.timeDisplay.textContent = timeStr;
-    document.title = state.isRunning ? `${timeStr} · ${modeCfg.label}` : 'BiBi 番茄钟';
+    document.title = state.isRunning ? `${timeStr} · ${modeCfg.label}` : 'BiBi 森林番茄钟';
 
     if (state.isRunning) {
       el.modeBadge.textContent = modeCfg.label;
@@ -241,9 +257,14 @@
         ? `预计 ${formatClock(state.targetEndTime)} 结束`
         : '计时中…';
     } else {
-      el.modeBadge.textContent = clampedRemaining < totalMs && clampedRemaining > 0 ? '已暂停' : modeCfg.label;
-      el.startPauseLabel.textContent = clampedRemaining < totalMs && clampedRemaining > 0 ? '继续' : modeCfg.startText;
-      el.endTimeText.textContent = clampedRemaining < totalMs && clampedRemaining > 0 ? '点击继续' : '准备开始';
+      const isMid = clampedRemaining < totalMs && clampedRemaining > 0;
+      el.modeBadge.textContent = isMid ? '已暂停' : '准备开始';
+      el.startPauseLabel.textContent = isMid ? '继续' : modeCfg.startText;
+      el.endTimeText.textContent = isMid
+        ? '点击继续'
+        : state.mode === 'focus'
+          ? '轻点木屋中央或下方按钮'
+          : '猫猫散步中 · 好好休息';
     }
 
     el.segButtons.forEach((btn) => {
@@ -261,7 +282,6 @@
       }
     });
 
-    // Cycle dots
     el.cycleDots.forEach((dot, idx) => {
       dot.classList.toggle('filled', idx < state.cycleCount);
     });
@@ -276,13 +296,10 @@
     el.todayMinutes.textContent = String(state.todayMinutes);
     el.roundStatus.textContent = `${state.cycleCount} / 3`;
 
-    // Active task pill
     const activeTodo = state.todos.find((t) => t.id === state.activeTodoId && !t.done);
-    if (activeTodo) {
-      el.activeTaskText.textContent = `当前：${activeTodo.text}`;
-    } else {
-      el.activeTaskText.textContent = '点击下方待办可设为当前专注任务';
-    }
+    el.activeTaskText.textContent = activeTodo
+      ? `当前：${activeTodo.text}`
+      : '点击右侧或下方待办可设为专注任务';
   }
 
   function stopTicker() {
@@ -307,13 +324,25 @@
     }, 250);
   }
 
-  function switchMode(mode, { autoReset = true } = {}) {
+  function switchMode(mode, { autoReset = true, syncCat = true } = {}) {
     stopTicker();
     state.isRunning = false;
     state.targetEndTime = null;
     state.mode = mode;
     if (autoReset) {
       state.remainingMs = getModeDurationMs(mode);
+    }
+    if (window.CabinScene) {
+      window.CabinScene.setEnvironment(mode);
+      if (syncCat) {
+        if (mode === 'focus') {
+          // Stay absent until user taps cabin center or start button
+          window.CabinScene.setPaused(false);
+        } else {
+          // Cat leaves the cabin during breaks!
+          window.CabinScene.sendCatOut();
+        }
+      }
     }
     saveState();
     renderTimer();
@@ -332,15 +361,21 @@
 
       if (state.cycleCount >= 3) {
         nextPendingMode = 'longBreak';
+        if (window.CabinScene) {
+          window.CabinScene.triggerMeowAlert('喵～连满 3 个番茄啦！快休息 20 分钟吧～');
+        }
         showAlertModal(
           '喵～太棒啦，连满 3 个番茄！',
-          '你已完成 3 个 25 分钟专注，快起身放松、享受 20 分钟大休息吧～',
+          '你已完成 3 个 25 分钟专注，点击开始休息，蓝猫就会出门散步，陪你放松 20 分钟～',
           '开始 20 分钟大休息'
         );
         playMeow(3);
         sendNotification('喵～满 3 个番茄啦！', '休息 20 分钟吧～');
       } else {
         nextPendingMode = 'shortBreak';
+        if (window.CabinScene) {
+          window.CabinScene.triggerMeowAlert('喵～25 分钟到啦，去休息 5 分钟吧！');
+        }
         showAlertModal(
           '喵～25 分钟专注完成！',
           `已完成本轮第 ${state.cycleCount} 个番茄，暂停一下、休息 5 分钟喝口水吧。`,
@@ -352,19 +387,25 @@
     } else if (state.mode === 'longBreak') {
       state.cycleCount = 0;
       nextPendingMode = 'focus';
+      if (window.CabinScene) {
+        window.CabinScene.triggerMeowAlert('喵～大休息结束啦，叫我回来开始新一轮吧！');
+      }
       showAlertModal(
         '喵～大休息结束啦！',
-        '精力满格，开启新一轮 25 分钟专注吧～',
-        '开始新一轮专注'
+        '精力满格，点击下方按钮或木屋中央，蓝猫就会跑回来陪你新一轮专注～',
+        '呼唤猫猫开始专注'
       );
       playMeow(2);
       sendNotification('喵～大休息结束啦！', '准备开始新一轮专注。');
     } else {
       nextPendingMode = 'focus';
+      if (window.CabinScene) {
+        window.CabinScene.triggerMeowAlert('喵～5 分钟休息结束，准备好了叫我回来～');
+      }
       showAlertModal(
         '喵～5 分钟休息结束！',
-        '回到节奏里，开始下一个 25 分钟专注吧～',
-        '开始专注'
+        '回到节奏里，点击下方按钮或木屋中央开始下一个 25 分钟专注吧～',
+        '呼唤猫猫继续专注'
       );
       playMeow(2);
       sendNotification('喵～休息结束！', '继续下一个 25 分钟专注吧。');
@@ -386,6 +427,27 @@
     stopMeowLoop();
   }
 
+  function startFocusFromInteraction() {
+    unlockAudio();
+    if (state.mode !== 'focus') {
+      switchMode('focus', { autoReset: true, syncCat: false });
+    }
+    if (!state.isRunning) {
+      if (state.remainingMs <= 0) {
+        state.remainingMs = getModeDurationMs('focus');
+      }
+      state.targetEndTime = Date.now() + state.remainingMs;
+      state.isRunning = true;
+      startTicker();
+    }
+    if (window.CabinScene) {
+      window.CabinScene.setEnvironment('focus');
+      window.CabinScene.callCatIn();
+    }
+    saveState();
+    renderTimer();
+  }
+
   function toggleStartPause() {
     unlockAudio();
     if (state.isRunning) {
@@ -393,6 +455,9 @@
       state.isRunning = false;
       state.targetEndTime = null;
       stopTicker();
+      if (window.CabinScene && state.mode === 'focus') {
+        window.CabinScene.setPaused(true);
+      }
     } else {
       if (state.remainingMs <= 0) {
         state.remainingMs = getModeDurationMs(state.mode);
@@ -400,6 +465,14 @@
       state.targetEndTime = Date.now() + state.remainingMs;
       state.isRunning = true;
       startTicker();
+      if (window.CabinScene) {
+        window.CabinScene.setEnvironment(state.mode);
+        if (state.mode === 'focus') {
+          window.CabinScene.callCatIn();
+        } else {
+          window.CabinScene.sendCatOut();
+        }
+      }
     }
     saveState();
     renderTimer();
@@ -411,6 +484,14 @@
     state.isRunning = false;
     state.targetEndTime = null;
     state.remainingMs = getModeDurationMs(state.mode);
+    if (window.CabinScene) {
+      if (state.mode === 'focus') {
+        window.CabinScene.setPaused(false);
+        window.CabinScene.showBubble('已重置计时，随时可以重新开始喵～', 2000);
+      } else {
+        window.CabinScene.sendCatOut();
+      }
+    }
     saveState();
     renderTimer();
     showToast('已重置计时');
@@ -425,7 +506,7 @@
         state.cycleCount = 0;
       }
       switchMode('focus');
-      showToast('已切回专注模式');
+      showToast('已切回专注模式，点木屋中央叫猫猫回来');
     }
   }
 
@@ -447,7 +528,7 @@
       checkBtn.className = 'todo-check';
       checkBtn.setAttribute('aria-label', todo.done ? '标记为未完成' : '标记为已完成');
       checkBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square">
           <polyline points="20 6 9 17 4 12"></polyline>
         </svg>
       `;
@@ -455,6 +536,9 @@
         todo.done = !todo.done;
         if (todo.done && state.activeTodoId === todo.id) {
           state.activeTodoId = null;
+        }
+        if (todo.done && window.CabinScene && window.CabinScene.getState() === 'focus_idle') {
+          window.CabinScene.showBubble('又搞定一件待办！太厉害啦喵～', 2400);
         }
         saveState();
         renderTodos();
@@ -488,7 +572,7 @@
       delBtn.className = 'todo-delete';
       delBtn.setAttribute('aria-label', '删除任务');
       delBtn.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
@@ -527,6 +611,9 @@
       saveState();
     }
     playMeow(1);
+    if (window.CabinScene) {
+      window.CabinScene.triggerMeowAlert('喵～声音已就绪，陪你一起专注！');
+    }
     showToast('喵～声音已就绪');
   });
 
@@ -538,9 +625,12 @@
   el.alertActionBtn.addEventListener('click', () => {
     const nextMode = nextPendingMode || 'focus';
     hideAlertModal();
-    switchMode(nextMode);
-    // Start next phase immediately upon user tap
-    toggleStartPause();
+    if (nextMode === 'focus') {
+      startFocusFromInteraction();
+    } else {
+      switchMode(nextMode);
+      toggleStartPause();
+    }
   });
 
   el.alertDismissBtn.addEventListener('click', () => {
@@ -556,7 +646,7 @@
     const newTodo = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       text,
-      done: false
+      done: false,
     };
     state.todos.unshift(newTodo);
     if (!state.activeTodoId) {
@@ -657,6 +747,17 @@
     }
   });
 
+  // Initialize pixel cabin stage
+  if (window.CabinScene && el.cabinCanvas) {
+    window.CabinScene.init(el.cabinCanvas, el.catBubble, el.cabinHint, {
+      onRequestStartFocus: startFocusFromInteraction,
+      onPetCat: () => {
+        unlockAudio();
+      },
+    });
+    window.CabinScene.setEnvironment(state.mode);
+  }
+
   // Resume running timer on page reload
   if (state.isRunning && state.targetEndTime) {
     const left = state.targetEndTime - Date.now();
@@ -665,10 +766,20 @@
     } else {
       state.remainingMs = left;
       startTicker();
+      if (window.CabinScene) {
+        if (state.mode === 'focus') {
+          window.CabinScene.callCatIn({ instant: true });
+        } else {
+          window.CabinScene.sendCatOut({ instant: true });
+        }
+      }
     }
   } else {
     state.isRunning = false;
     state.targetEndTime = null;
+    if (window.CabinScene && state.mode !== 'focus') {
+      window.CabinScene.sendCatOut({ instant: true });
+    }
   }
 
   renderTodos();
