@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>BiBi 番茄钟</title>
+
+  <!-- PWA & iOS Web App Meta -->
+  <meta name="description" content="iOS 蓝白色简约番茄钟，支持 25/5/20 节奏、待办清单与真实猫叫提醒。" />
+  <meta name="theme-color" content="#F2F6FC" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="番茄钟" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true"></div>
+        <div>
+          <h1 class="brand-title">番茄钟</h1>
+          <p class="brand-subtitle" id="headerDate">今日专注</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="icon-btn" id="meowTestBtn" type="button" title="试听猫叫声" aria-label="试听猫叫声">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" title="设置" aria-label="打开设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Grid (single column on iPhone, two columns on desktop) -->
+    <main class="main-grid">
+      <!-- Timer Card -->
+      <section class="card timer-card" aria-label="计时器">
+        <!-- iOS Segmented Control -->
+        <div class="segmented" role="tablist" aria-label="计时模式">
+          <button class="seg-btn active" type="button" role="tab" data-mode="focus" aria-selected="true">专注 25m</button>
+          <button class="seg-btn" type="button" role="tab" data-mode="shortBreak" aria-selected="false">短休 5m</button>
+          <button class="seg-btn" type="button" role="tab" data-mode="longBreak" aria-selected="false">大休 20m</button>
+        </div>
+
+        <!-- Current Focus Task Pill -->
+        <div class="active-task-pill" id="activeTaskPill">
+          <span class="pill-dot"></span>
+          <span class="pill-text" id="activeTaskText">轻点右侧或下方待办，可设为当前专注任务</span>
+        </div>
+
+        <!-- Progress Ring -->
+        <div class="ring-wrapper">
+          <svg class="progress-ring" viewBox="0 0 260 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3B9EFF" />
+                <stop offset="100%" stop-color="#0066E6" />
+              </linearGradient>
+              <linearGradient id="breakGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#56CCF2" />
+                <stop offset="100%" stop-color="#0A84FF" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-track" cx="130" cy="130" r="112"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="130" cy="130" r="112"></circle>
+          </svg>
+
+          <div class="ring-center">
+            <span class="mode-badge" id="modeBadge">专注中</span>
+            <div class="time-display" id="timeDisplay" role="timer" aria-live="off">25:00</div>
+            <span class="end-time" id="endTimeText">准备开始</span>
+          </div>
+        </div>
+
+        <!-- 3-Pomodoro Cycle Dots -->
+        <div class="cycle-row" aria-label="本轮大休息进度">
+          <div class="cycle-dots" id="cycleDots">
+            <span class="cycle-dot" aria-hidden="true"></span>
+            <span class="cycle-dot" aria-hidden="true"></span>
+            <span class="cycle-dot" aria-hidden="true"></span>
+          </div>
+          <span class="cycle-label" id="cycleLabel">本轮 0/3 · 满 3 个享 20 分钟大休息</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls">
+          <button class="btn-secondary" id="resetBtn" type="button" aria-label="重置计时">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
+
+          <button class="btn-primary" id="startPauseBtn" type="button">
+            <span id="startPauseLabel">开始专注</span>
+          </button>
+
+          <button class="btn-secondary" id="skipBtn" type="button" title="跳到下一阶段" aria-label="跳到下一阶段">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Stats Footer -->
+        <div class="stats-bar">
+          <div class="stat-item">
+            <span class="stat-value" id="todayCount">0</span>
+            <span class="stat-label">今日番茄</span>
+          </div>
+          <div class="stat-divider" aria-hidden="true"></div>
+          <div class="stat-item">
+            <span class="stat-value" id="todayMinutes">0</span>
+            <span class="stat-label">专注分钟</span>
+          </div>
+          <div class="stat-divider" aria-hidden="true"></div>
+          <div class="stat-item">
+            <span class="stat-value" id="roundStatus">0 / 3</span>
+            <span class="stat-label">大休进度</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Todo Card -->
+      <section class="card todo-card" aria-label="待办事项">
+        <div class="todo-header">
+          <div>
+            <h2 class="section-title">待办事项</h2>
+            <p class="section-sub" id="todoSummary">0 项未完成</p>
+          </div>
+          <button class="text-btn" id="clearDoneBtn" type="button">清除已完成</button>
+        </div>
+
+        <form class="todo-form" id="todoForm" autocomplete="off">
+          <input
+            type="text"
+            class="todo-input"
+            id="todoInput"
+            placeholder="添加一项专注任务…"
+            maxlength="60"
+            aria-label="添加新待办事项"
+          />
+          <button class="todo-add-btn" type="submit" aria-label="添加待办">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </button>
+        </form>
+
+        <ul class="todo-list" id="todoList" aria-label="任务列表"></ul>
+
+        <div class="empty-state" id="todoEmpty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="4"></rect>
+              <path d="M8 10h8"></path>
+              <path d="M8 14h5"></path>
+            </svg>
+          </div>
+          <p>写下一件小事，开启 25 分钟安静专注</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer-note">
+      <span>BiBi's Garage · 猫叫音频：Silas (CC BY-SA 3.0)</span>
+    </footer>
+  </div>
+
+  <!-- Alert Modal when Timer Ends -->
+  <div class="modal-backdrop hidden" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alertTitle">
+    <div class="modal-sheet">
+      <div class="modal-icon-circle" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+      </div>
+      <h2 class="modal-title" id="alertTitle">喵～时间到啦！</h2>
+      <p class="modal-desc" id="alertDesc">你已完成 25 分钟专注，起身喝口水、休息 5 分钟吧。</p>
+      <div class="modal-actions">
+        <button class="btn-primary modal-primary" id="alertActionBtn" type="button">开始休息</button>
+        <button class="btn-ghost" id="alertDismissBtn" type="button">稍后再说</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-sheet settings-sheet">
+      <div class="sheet-top">
+        <h2 class="modal-title" id="settingsTitle">偏好设置</h2>
+        <button class="icon-btn subtle" id="closeSettingsBtn" type="button" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-name">真实猫叫提醒</div>
+          <div class="setting-desc">时间结束时播放真实猫咪叫声</div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="soundToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-name">桌面 / 系统通知</div>
+          <div class="setting-desc">切换标签页时也弹出时间到提醒</div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="notifyToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-name">快速测试模式（5 秒）</div>
+          <div class="setting-desc">开启后所有阶段变为 5 秒，方便体验 3 轮大休息与猫叫</div>
+        </div>
+        <label class="ios-switch">
+          <input type="checkbox" id="fastModeToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row compact">
+        <div class="setting-name">重置今日统计</div>
+        <button class="text-btn danger" id="resetStatsBtn" type="button">清零</button>
+      </div>
+
+      <button class="btn-secondary-wide" id="modalMeowBtn" type="button">
+        试听真实猫叫声
+      </button>
+
+      <p class="ios-tip">iPhone 提示：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」，即可像原生 App 一样全屏使用。</p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Hidden Audio Element -->
+  <audio id="meowAudio" src="./assets/meow.mp3" preload="auto" playsinline></audio>
+
+  <script src="./app.js"></script>
+</body>
+</html>
