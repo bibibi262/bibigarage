@@ -1,11 +1,11 @@
-const CACHE_NAME = 'bibi-pomodoro-v7';
+const CACHE_NAME = 'bibi-pomodoro-v8';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=7',
-  './pixel-sprites.js?v=7',
-  './pixel-scene.js?v=7',
-  './app.js?v=7',
+  './styles.css?v=8',
+  './pixel-sprites.js?v=8',
+  './pixel-scene.js?v=8',
+  './app.js?v=8',
   './manifest.json',
   './assets/meow.mp3',
   './assets/purr.mp3',
