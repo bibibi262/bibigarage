@@ -322,7 +322,7 @@
 
     const timeStr = formatTime(clampedRemaining);
     el.timeDisplay.textContent = timeStr;
-    document.title = state.isRunning ? `${timeStr} · ${modeCfg.label}` : 'BiBi 森林番茄钟';
+    document.title = state.isRunning ? `${timeStr} · ${modeCfg.label}` : 'TO-DO-MAO';
 
     if (state.isRunning) {
       el.modeBadge.textContent = modeCfg.label;

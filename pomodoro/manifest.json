@@ -1,6 +1,6 @@
 {
-  "name": "BiBi 森林番茄钟",
-  "short_name": "番茄钟",
+  "name": "TO-DO-MAO",
+  "short_name": "TO-DO-MAO",
   "description": "蓝白日式 32-bit 像素森林小木屋番茄钟，含像素蓝猫交互、25/5/20 节奏、待办清单与真实猫叫提醒。",
   "start_url": "./",
   "scope": "./",
