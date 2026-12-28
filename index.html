@@ -2,283 +2,216 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-  <title>TO-DO-MAO</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>BiBi's Garage · 小工具车库</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./pomodoro/assets/favicon-32.png" />
+  <style>
+    :root {
+      --bg: #eaf3ff;
+      --card: #ffffff;
+      --ink: #1e3557;
+      --ink-soft: #546e91;
+      --blue: #1b76ff;
+      --blue-dark: #0054cc;
+      --blue-soft: #e6f1ff;
+      --border: #254878;
+      --shadow: rgba(24, 62, 120, 0.16);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
 
-  <!-- PWA & iOS Web App Meta -->
-  <meta name="description" content="你家的猫番茄钟。" />
-  <meta name="theme-color" content="#EAF3FF" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="番茄钟" />
-  <meta name="mobile-web-app-capable" content="yes" />
+    * { box-sizing: border-box; }
 
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icon-180.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
-  <link rel="stylesheet" href="./styles.css" />
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(27, 118, 255, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(27, 118, 255, 0.055) 1px, transparent 1px),
+        radial-gradient(65% 45% at 15% 0%, rgba(105, 180, 255, 0.28) 0%, rgba(234, 243, 255, 0) 72%);
+      background-size: 20px 20px, 20px 20px, 100% 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding:
+        calc(36px + env(safe-area-inset-top))
+        16px
+        calc(32px + env(safe-area-inset-bottom));
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    header {
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 8px 0 0;
+      color: var(--ink-soft);
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 600px) {
+      .grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .tool-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 5px 0 var(--shadow);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+
+    .tool-card:hover {
+      background: #f8fbff;
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 var(--shadow);
+    }
+
+    .tool-card:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--shadow);
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tool-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 2px 0 var(--shadow);
+      flex-shrink: 0;
+    }
+
+    .tool-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .tool-path {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--blue);
+      font-weight: 700;
+      font-family: ui-monospace, Menlo, monospace;
+    }
+
+    .tool-desc {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .tool-open {
+      margin-top: auto;
+      align-self: flex-start;
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 800;
+      border: 2px solid var(--border);
+      box-shadow: 0 2px 0 var(--blue-dark);
+    }
+
+    .placeholder-card {
+      background: rgba(255, 255, 255, 0.55);
+      border: 2px dashed #9cc3f5;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 6px;
+      color: var(--ink-soft);
+      font-size: 13.5px;
+      font-weight: 600;
+      min-height: 150px;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-top: 8px;
+    }
+  </style>
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="brand">
-        <img class="brand-icon" src="./assets/favicon-32.png" alt="像素蓝猫头像" width="38" height="38" />
-        <div>
-          <h1 class="brand-title">TO-DO-MAO</h1>
-          <p class="brand-subtitle" id="headerDate">今日专注</p>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <button class="icon-btn" id="meowTestBtn" type="button" title="喵" aria-label="喵">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
-            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
-            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
-            <path d="M19 5a10 10 0 0 1 0 14"></path>
-          </svg>
-        </button>
-        <button class="icon-btn" id="settingsBtn" type="button" title="设置" aria-label="打开设置">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
-      </div>
+  <div class="container">
+    <header>
+      <h1>BiBi's Garage</h1>
+      <p>个人小工具与创意项目车库</p>
     </header>
 
-    <!-- Main Content Grid (single column on iPhone, two columns on desktop) -->
-    <main class="main-grid">
-      <!-- Left: Forest Cabin Game Stage + Timer Card -->
-      <section class="card timer-card" aria-label="森林小木屋计时器">
-        <!-- Segmented Control -->
-        <div class="segmented" role="tablist" aria-label="计时模式">
-          <button class="seg-btn active" type="button" role="tab" data-mode="focus" aria-selected="true">专注 25m</button>
-          <button class="seg-btn" type="button" role="tab" data-mode="shortBreak" aria-selected="false">短休 5m</button>
-          <button class="seg-btn" type="button" role="tab" data-mode="longBreak" aria-selected="false">大休 20m</button>
-        </div>
-
-        <!-- 32-bit Pixel Forest Cabin Interactive Stage -->
-        <div class="cabin-stage" id="cabinStage">
-          <canvas
-            id="cabinCanvas"
-            width="320"
-            height="200"
-            aria-label="温馨森林小木屋像素场景，点击木屋中央可呼唤蓝猫走过来开始专注"
-          ></canvas>
-
-          <div class="stage-badge" id="stageBadge">
-            <span class="badge-dot" aria-hidden="true"></span>
-            <span id="stageBadgeText">森林小木屋</span>
-          </div>
-
-          <div class="cat-bubble" id="catBubble" role="status" aria-live="polite"></div>
-
-          <div class="cabin-hint visible" id="cabinHint">点击木屋中央，呼唤猫猫开始专注</div>
-        </div>
-
-        <!-- Current Focus Task Pill -->
-        <div class="active-task-pill" id="activeTaskPill">
-          <span class="pill-dot" aria-hidden="true"></span>
-          <span class="pill-text" id="activeTaskText">点击待办可设为当前专注任务</span>
-        </div>
-
-        <!-- Crisp Digital Pixel Timer + Progress Bar -->
-        <div class="timer-readout">
-          <div class="timer-meta-row">
-            <span class="mode-badge" id="modeBadge">准备开始</span>
-            <span class="end-time" id="endTimeText">轻点木屋中央或下方按钮</span>
-          </div>
-
-          <div class="time-display" id="timeDisplay" role="timer" aria-live="off">25:00</div>
-
-          <div class="progress-bar-track" aria-hidden="true">
-            <div class="progress-bar-fill" id="progressBarFill"></div>
-          </div>
-        </div>
-
-        <!-- 3-Pomodoro Cycle Dots -->
-        <div class="cycle-row" aria-label="本轮大休息进度">
-          <div class="cycle-dots" id="cycleDots">
-            <span class="cycle-dot" aria-hidden="true"></span>
-            <span class="cycle-dot" aria-hidden="true"></span>
-            <span class="cycle-dot" aria-hidden="true"></span>
-          </div>
-          <span class="cycle-label" id="cycleLabel">本轮 0/3 · 满 3 个享 20 分钟大休息</span>
-        </div>
-
-        <!-- Pixel Handheld Controls -->
-        <div class="controls">
-          <button class="btn-secondary" id="resetBtn" type="button" title="重置计时" aria-label="重置计时">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-              <path d="M3 3v5h5"></path>
-            </svg>
-          </button>
-
-          <button class="btn-primary" id="startPauseBtn" type="button">
-            <span id="startPauseLabel">呼唤猫猫开始</span>
-          </button>
-
-          <button class="btn-secondary" id="skipBtn" type="button" title="跳到下一阶段" aria-label="跳到下一阶段">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter">
-              <polygon points="5 4 15 12 5 20 5 4"></polygon>
-              <line x1="19" y1="5" x2="19" y2="19"></line>
-            </svg>
-          </button>
-        </div>
-
-        <!-- Stats Footer -->
-        <div class="stats-bar">
-          <div class="stat-item">
-            <span class="stat-value" id="todayCount">0</span>
-            <span class="stat-label">今日番茄</span>
-          </div>
-          <div class="stat-divider" aria-hidden="true"></div>
-          <div class="stat-item">
-            <span class="stat-value" id="todayMinutes">0</span>
-            <span class="stat-label">专注分钟</span>
-          </div>
-          <div class="stat-divider" aria-hidden="true"></div>
-          <div class="stat-item">
-            <span class="stat-value" id="roundStatus">0 / 3</span>
-            <span class="stat-label">大休进度</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Right: Todo List Card -->
-      <section class="card todo-card" aria-label="待办事项">
-        <div class="todo-header">
+    <main class="grid">
+      <a class="tool-card" href="./pomodoro/">
+        <div class="tool-top">
+          <img class="tool-icon" src="./pomodoro/assets/favicon-32.png" alt="像素蓝猫图标" width="48" height="48" />
           <div>
-            <h2 class="section-title">待办事项</h2>
-            <p class="section-sub" id="todoSummary">0 项未完成</p>
+            <h2 class="tool-title">森林小木屋番茄钟</h2>
+            <p class="tool-path">/pomodoro/</p>
           </div>
-          <button class="text-btn" id="clearDoneBtn" type="button">清除已完成</button>
         </div>
+        <p class="tool-desc">蓝白日式 32-bit 像素风番茄钟，含专属像素蓝猫互动、25/5/20 节奏、待办清单与真实猫叫提醒。</p>
+        <span class="tool-open">打开小工具 →</span>
+      </a>
 
-        <form class="todo-form" id="todoForm" autocomplete="off">
-          <input
-            type="text"
-            class="todo-input"
-            id="todoInput"
-            placeholder="添加一项专注任务…"
-            maxlength="60"
-            aria-label="添加新待办事项"
-          />
-          <button class="todo-add-btn" type="submit" aria-label="添加待办">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square">
-              <line x1="12" y1="5" x2="12" y2="19"></line>
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-            </svg>
-          </button>
-        </form>
-
-        <ul class="todo-list" id="todoList" aria-label="任务列表"></ul>
-
-        <div class="empty-state" id="todoEmpty">
-          <div class="empty-icon" aria-hidden="true">
-            <img src="./assets/favicon-32.png" alt="" width="36" height="36" />
-          </div>
-          <p>写下一件小事，去木屋中央叫猫陪你专注吧</p>
-        </div>
-
-        <div class="mini-guide">
-          <span>小彩蛋：</span>可点击木屋里的<strong>蓝猫</strong>摸头、<strong>小鱼干盘</strong>投喂、<strong>蓝白马克杯</strong>喝温水、<strong>大木窗</strong>看森林天气～
-        </div>
-      </section>
+      <div class="placeholder-card">
+        <span>＋ 空车位</span>
+        <span>以后做的新小工具可以继续放进新文件夹～</span>
+      </div>
     </main>
 
-    <footer class="footer-note">
-      <span>BiBi's Garage · TO-DO-MAO· 猫叫音频：Silas (CC BY-SA 3.0)</span>
+    <footer>
+      <p>Hosted on GitHub Pages · bibibi262/bibigarage</p>
     </footer>
   </div>
-
-  <!-- Alert Modal when Timer Ends -->
-  <div class="modal-backdrop hidden" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alertTitle">
-    <div class="modal-sheet">
-      <div class="modal-icon-circle" aria-hidden="true">
-        <img src="./assets/favicon-32.png" alt="" width="48" height="48" />
-      </div>
-      <h2 class="modal-title" id="alertTitle">耍起！</h2>
-      <p class="modal-desc" id="alertDesc">你已完成 25 分钟专注，起身喝口水、休息 5 分钟吧。</p>
-      <div class="modal-actions">
-        <button class="btn-primary modal-primary" id="alertActionBtn" type="button">开始休息</button>
-        <button class="btn-ghost" id="alertDismissBtn" type="button">稍后再说</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Settings Modal -->
-  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="modal-sheet settings-sheet">
-      <div class="sheet-top">
-        <h2 class="modal-title" id="settingsTitle">偏好设置</h2>
-        <button class="icon-btn subtle" id="closeSettingsBtn" type="button" aria-label="关闭设置">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-name">猫叫</div>
-          <div class="setting-desc">时间结束时猫叫</div>
-        </div>
-        <label class="pixel-switch">
-          <input type="checkbox" id="soundToggle" checked />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-name">桌面 / 系统通知</div>
-          <div class="setting-desc">切换标签页时也弹出时间到提醒</div>
-        </div>
-        <label class="pixel-switch">
-          <input type="checkbox" id="notifyToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="setting-row">
-        <div>
-          <div class="setting-name">快速测试模式（5 秒）</div>
-          <div class="setting-desc">开启后所有阶段变为 5 秒，方便体验蓝猫进出、3 轮大休息与猫叫</div>
-        </div>
-        <label class="pixel-switch">
-          <input type="checkbox" id="fastModeToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="setting-row compact">
-        <div class="setting-name">重置今日统计</div>
-        <button class="text-btn danger" id="resetStatsBtn" type="button">清零</button>
-      </div>
-
-      <button class="btn-secondary-wide" id="modalMeowBtn" type="button">
-        叫一声
-      </button>
-
-      <p class="ios-tip">iPhone 提示：用 Safari 打开本页 → 点「分享」→「添加到主屏幕」，即可把像素蓝猫番茄钟放到桌面全屏使用。</p>
-    </div>
-  </div>
-
-  <!-- Toast -->
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <!-- Hidden Audio Element -->
-  <audio id="meowAudio" src="./assets/meow.mp3" preload="auto" playsinline></audio>
-
-  <script src="./pixel-sprites.js"></script>
-  <script src="./pixel-scene.js"></script>
-  <script src="./app.js"></script>
 </body>
 </html>
