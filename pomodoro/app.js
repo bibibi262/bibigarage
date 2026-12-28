@@ -3,24 +3,33 @@
 
   const STORAGE_KEY = 'bibi_pomodoro_v1';
 
+  const SCENE_NAMES = {
+    sky: '天空木屋',
+    ocean: '海洋木屋',
+    snow: '雪天木屋',
+  };
+
+  const MODE_WEATHER = {
+    sky: { focus: '晴朗云海', shortBreak: '午后暖云', longBreak: '星夜微风' },
+    ocean: { focus: '碧海阳光', shortBreak: '金色海浪', longBreak: '晚潮月色' },
+    snow: { focus: '窗外飘雪', shortBreak: '暖光雪景', longBreak: '静夜飞雪' },
+  };
+
   const MODES = {
     focus: {
       label: '专注中',
-      badge: '森林小木屋 · 晴',
       minutes: 25,
       isBreak: false,
       startText: '呼唤猫猫开始',
     },
     shortBreak: {
       label: '短休息',
-      badge: '森林散步 · 蝴蝶午后',
       minutes: 5,
       isBreak: true,
       startText: '开始短休',
     },
     longBreak: {
       label: '大休息',
-      badge: '森林晚风 · 萤火虫夜',
       minutes: 20,
       isBreak: true,
       startText: '开始大休',
@@ -56,6 +65,7 @@
       sound: true,
       notify: false,
       fastMode: false,
+      sceneTheme: 'sky',
     },
   };
 
@@ -87,10 +97,13 @@
   let audioUnlocked = false;
   let nextPendingMode = null;
   let meowRepeatTimer = null;
+  let purrStopTimer = null;
+  let purrFadeTimer = null;
 
   const el = {
     headerDate: document.getElementById('headerDate'),
     segButtons: Array.from(document.querySelectorAll('.seg-btn')),
+    sceneButtons: Array.from(document.querySelectorAll('.scene-btn')),
     cabinCanvas: document.getElementById('cabinCanvas'),
     catBubble: document.getElementById('catBubble'),
     cabinHint: document.getElementById('cabinHint'),
@@ -116,6 +129,7 @@
     todoSummary: document.getElementById('todoSummary'),
     clearDoneBtn: document.getElementById('clearDoneBtn'),
     meowAudio: document.getElementById('meowAudio'),
+    purrAudio: document.getElementById('purrAudio'),
     meowTestBtn: document.getElementById('meowTestBtn'),
     settingsBtn: document.getElementById('settingsBtn'),
     settingsModal: document.getElementById('settingsModal'),
@@ -158,23 +172,40 @@
     }, 2200);
   }
 
-  function unlockAudio() {
-    if (audioUnlocked || !el.meowAudio) return;
+  function unlockOne(audioEl) {
+    if (!audioEl) return;
     try {
-      el.meowAudio.muted = true;
-      const p = el.meowAudio.play();
+      audioEl.muted = true;
+      const p = audioEl.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
-          el.meowAudio.pause();
-          el.meowAudio.currentTime = 0;
-          el.meowAudio.muted = false;
-          audioUnlocked = true;
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          audioEl.muted = false;
         }).catch(() => {
-          el.meowAudio.muted = false;
+          audioEl.muted = false;
         });
       }
     } catch {
-      el.meowAudio.muted = false;
+      audioEl.muted = false;
+    }
+  }
+
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    unlockOne(el.meowAudio);
+    unlockOne(el.purrAudio);
+    audioUnlocked = true;
+  }
+
+  function stopPurr() {
+    clearTimeout(purrStopTimer);
+    clearInterval(purrFadeTimer);
+    purrStopTimer = null;
+    purrFadeTimer = null;
+    if (el.purrAudio) {
+      el.purrAudio.pause();
+      el.purrAudio.volume = 0.85;
     }
   }
 
@@ -189,8 +220,43 @@
     }
   }
 
+  function playPurr() {
+    if (!state.settings.sound || !el.purrAudio) return;
+    stopMeowLoop();
+    stopPurr();
+    try {
+      el.purrAudio.muted = false;
+      el.purrAudio.volume = 0.85;
+      if (el.purrAudio.duration && el.purrAudio.duration > 4) {
+        el.purrAudio.currentTime = Math.random() * 2.0;
+      } else {
+        el.purrAudio.currentTime = 0;
+      }
+      el.purrAudio.play().catch(() => {
+        // Ignore if autoplay blocked before user gesture
+      });
+      // Smoothly fade out after ~2.1s so the purr feels cozy & natural
+      purrStopTimer = setTimeout(() => {
+        let vol = el.purrAudio.volume;
+        purrFadeTimer = setInterval(() => {
+          vol = Math.max(0, vol - 0.12);
+          el.purrAudio.volume = vol;
+          if (vol <= 0.02) {
+            stopPurr();
+          }
+        }, 55);
+      }, 1900);
+    } catch {
+      // ignore playback errors
+    }
+    if (navigator.vibrate) {
+      navigator.vibrate([45, 70, 45, 70, 55]);
+    }
+  }
+
   function playMeow(times = 1) {
     if (!state.settings.sound || !el.meowAudio) return;
+    stopPurr();
     stopMeowLoop();
 
     let count = 0;
@@ -244,7 +310,15 @@
 
     document.body.classList.toggle('is-break', modeCfg.isBreak);
     el.progressBarFill.style.width = `${progressPct}%`;
-    el.stageBadgeText.textContent = modeCfg.badge;
+    const activeTheme = SCENE_NAMES[state.settings.sceneTheme] ? state.settings.sceneTheme : 'sky';
+    const weather = (MODE_WEATHER[activeTheme] && MODE_WEATHER[activeTheme][state.mode]) || '晴朗';
+    el.stageBadgeText.textContent = `${SCENE_NAMES[activeTheme]} · ${weather}`;
+
+    el.sceneButtons.forEach((btn) => {
+      const active = btn.dataset.scene === activeTheme;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
 
     const timeStr = formatTime(clampedRemaining);
     el.timeDisplay.textContent = timeStr;
@@ -600,6 +674,21 @@
     });
   });
 
+  // Scene switcher buttons (Sky / Ocean / Snow)
+  el.sceneButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextTheme = btn.dataset.scene;
+      if (!SCENE_NAMES[nextTheme] || nextTheme === state.settings.sceneTheme) return;
+      state.settings.sceneTheme = nextTheme;
+      if (window.CabinScene) {
+        window.CabinScene.setSceneTheme(nextTheme);
+      }
+      saveState();
+      renderTimer();
+      showToast(`已切换至「${SCENE_NAMES[nextTheme]}」场景`);
+    });
+  });
+
   el.startPauseBtn.addEventListener('click', toggleStartPause);
   el.resetBtn.addEventListener('click', resetCurrentTimer);
   el.skipBtn.addEventListener('click', skipPhase);
@@ -749,12 +838,20 @@
 
   // Initialize pixel cabin stage
   if (window.CabinScene && el.cabinCanvas) {
+    const initialTheme = SCENE_NAMES[state.settings.sceneTheme] ? state.settings.sceneTheme : 'sky';
+    state.settings.sceneTheme = initialTheme;
     window.CabinScene.init(el.cabinCanvas, el.catBubble, el.cabinHint, {
       onRequestStartFocus: startFocusFromInteraction,
-      onPetCat: () => {
+      onCatInteract: (kind) => {
         unlockAudio();
+        if (kind === 'purr') {
+          playPurr();
+        } else {
+          playMeow(1);
+        }
       },
     });
+    window.CabinScene.setSceneTheme(initialTheme);
     window.CabinScene.setEnvironment(state.mode);
   }
 

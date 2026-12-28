@@ -80,6 +80,13 @@
           <div class="cabin-hint visible" id="cabinHint">点击木屋中央，呼唤猫猫开始专注</div>
         </div>
 
+        <!-- Scene Switcher: Sky / Ocean / Snow -->
+        <div class="scene-switcher" role="group" aria-label="切换窗外场景">
+          <button class="scene-btn active" type="button" data-scene="sky" aria-pressed="true">天空</button>
+          <button class="scene-btn" type="button" data-scene="ocean" aria-pressed="false">海洋</button>
+          <button class="scene-btn" type="button" data-scene="snow" aria-pressed="false">雪天</button>
+        </div>
+
         <!-- Current Focus Task Pill -->
         <div class="active-task-pill" id="activeTaskPill">
           <span class="pill-dot" aria-hidden="true"></span>
@@ -187,13 +194,13 @@
         </div>
 
         <div class="mini-guide">
-          <span>小彩蛋：</span>可点击木屋里的<strong>蓝猫</strong>摸头、<strong>小鱼干盘</strong>投喂、<strong>蓝白马克杯</strong>喝温水、<strong>大木窗</strong>看森林天气～
+          <span>小彩蛋：</span>可切换<strong>天空 / 海洋 / 雪天</strong>三套光影场景；点<strong>纯灰猫猫</strong>随机听猫叫或眯眼呼噜，还能点<strong>小鱼干盘</strong>、<strong>马克杯</strong>和<strong>大木窗</strong>互动～
         </div>
       </section>
     </main>
 
     <footer class="footer-note">
-      <span>BiBi's Garage · 32-bit 像素美术参考 agent-sprite-forge 纯代码绘制 · 猫叫音频：Silas (CC BY-SA 3.0)</span>
+      <span>BiBi's Garage · 32-bit 像素美术参考 agent-sprite-forge 纯代码绘制 · 音频：Silas / Sgerbic (CC BY-SA 3.0)</span>
     </footer>
   </div>
 
@@ -274,8 +281,9 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Hidden Audio Element -->
+  <!-- Hidden Audio Elements -->
   <audio id="meowAudio" src="./assets/meow.mp3" preload="auto" playsinline></audio>
+  <audio id="purrAudio" src="./assets/purr.mp3" preload="auto" playsinline></audio>
 
   <script src="./pixel-sprites.js"></script>
   <script src="./pixel-scene.js"></script>

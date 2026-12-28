@@ -1,73 +1,83 @@
 /*
  * pixel-sprites.js
  * 32-bit Japanese Pixel-Art Sprite Library inspired by agent-sprite-forge
- * (codeart2d / PixelSpec v1: palette + rows + shared bottom-center anchor + crisp nearest scaling).
+ * (codeart2d / PixelSpec v1: palette + rows + shared anchor + crisp nearest scaling).
  * Code-drawn, no image model used.
  *
- * Cat design matches the owner's British Shorthair blue cat:
- * - plush blue-grey fur ramp (#3D4659 -> #566278 -> #728099 -> #92A0B8 -> #B3C0D4)
- * - round plump cheeks, pointed outward-set ears with soft rosy-grey inner ears
- * - big round amber-copper eyes with dark pupils and crisp 1px white sparkle
- * - dark charcoal nose & delicate pale whiskers
+ * Redesign highlights:
+ * - Slimmer, graceful British Shorthair silhouette (narrower cheeks, slender waist & paws)
+ * - Strictly ONE unified grey fur color family (no white chest, no white paws, no pink ears)
+ * - Auto-generated directional rim-light masks (rimLeft / rimRight) so live window sunlight
+ *   and warm cabin lamp light dynamically illuminate the cat's body pixel-by-pixel!
  */
 (() => {
   'use strict';
 
   const CAT_PALETTE = {
     '.': null,
-    // Hue-shifted deep indigo outline & plush British Shorthair blue-grey fur ramp
-    k: '#222836', // outline (deep indigo-charcoal, never harsh pure black)
-    s: '#3D4659', // deep shadow fur (also used for far legs >=2 shades darker)
-    m: '#566278', // mid shadow fur
-    b: '#728099', // main blue-grey fur
-    l: '#92A0B8', // lit top/cheek fur
-    h: '#B3C0D4', // plush muzzle / chin / chest fluff highlight
-    // Inner ears
-    e: '#8F8391',
-    p: '#AD9EAD',
-    // Amber-copper eyes
+    // Single unified cool grey fur family (only subtle volumetric shading steps)
+    k: '#232833', // crisp deep slate outline
+    s: '#464E5C', // deep shadow / far legs (>=2 shades darker for gait clarity)
+    m: '#5B6473', // mid shadow fur
+    b: '#707A8A', // unified main grey fur (whole body)
+    l: '#818C9E', // restrained top-lit sheen (still purely grey, never white)
+    e: '#545C6B', // subtle dark grey inner ear
+    // Iconic amber-copper eyes
     g: '#B86B14', // dark amber outer rim
     y: '#E8A328', // bright amber iris
-    u: '#FFD266', // lower golden highlight
+    u: '#FFD266', // lower golden rim highlight
     q: '#191A22', // deep round pupil
-    w: '#FFFFFF', // 1px sparkle catchlight
-    // Nose, mouth, blush, whiskers
-    n: '#2E3340', // dark charcoal nose
-    r: '#E58FA0', // gentle happy cheek blush / tiny tongue
-    f: '#E8F1FC', // crisp pale whiskers
+    w: '#FFFFFF', // crisp 1px eye sparkle
+    // Nose, subtle purr warmth / meow tongue, fine grey whiskers
+    n: '#2C313B',
+    r: '#D88292',
+    f: '#9BA5B5',
   };
+
+  // Characters eligible to receive dynamic rim/top scene lighting
+  const FUR_LIT_CHARS = new Set(['b', 'l', 'm']);
 
   const FX_PALETTE = {
     '.': null,
-    k: '#222836',
+    k: '#232833',
     p: '#FF6B8A',
     r: '#E0486B',
     w: '#FFFFFF',
     b: '#4DA6FF',
     d: '#1B76FF',
+    c: '#E8F4FF',
     y: '#FFD24D',
     o: '#E89B22',
-    s: '#B8C4D9',
-    t: '#6E7F9C',
-    c: '#E8F4FF',
+    s: '#8E99AB',
+    t: '#5B6473',
   };
 
-  // Validate rows width helper & auto-pad to target width
   function normalizeGrid(rows, width, height) {
     const out = [];
     for (let y = 0; y < height; y++) {
-      const r = rows[y] || '';
-      out.push(r.padEnd(width, '.').slice(0, width));
+      out.push((rows[y] || '').padEnd(width, '.').slice(0, width));
     }
     return out;
   }
 
-  // Symmetrical front-view British Shorthair blue cat sitting (30x28)
-  function makeSitFrame({ blink = false, breath = 0, tailShift = 0, happy = false, meow = false } = {}) {
-    const W = 30;
+  function applyOutline(grid, H, W) {
+    const copy = grid.map((r) => r.slice());
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (copy[y][x] !== '.') continue;
+        const n4 = [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]];
+        if (n4.some(([ny, nx]) => ny >= 0 && ny < H && nx >= 0 && nx < W && copy[ny][nx] !== '.')) {
+          grid[y][x] = 'k';
+        }
+      }
+    }
+  }
+
+  // Slim, graceful front-view pure grey cat sitting (28x28, anchor [14, 27])
+  function makeSitFrame({ blink = false, breath = 0, tailShift = 0, purr = false, meow = false, purrTremble = 0 } = {}) {
+    const W = 28;
     const H = 28;
     const g = Array.from({ length: H }, () => Array(W).fill('.'));
-
     const set = (y, x, ch) => {
       if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = ch;
     };
@@ -75,162 +85,169 @@
       set(y, x, ch);
       set(y, W - 1 - x, ch);
     };
-    const rectSym = (x0, y0, x1, y1, ch) => {
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) sym(y, x, ch);
-      }
-    };
 
-    const by = breath; // 0 or 1px subtle breathing shift on head/shoulders
+    const by = breath;
 
-    // --- Plush fluffy tail curling gently behind on the right ---
-    const tx = 22 + tailShift;
+    // --- Slender curving grey tail on the right ---
+    const tx = 19 + tailShift;
     const tailPts = [
-      [23, tx - 1, 'm'], [23, tx, 'b'], [23, tx + 1, 'b'],
-      [22, tx, 'm'],     [22, tx + 1, 'b'], [22, tx + 2, 'l'],
-      [21, tx + 1, 'b'], [21, tx + 2, 'l'], [21, tx + 3, 'b'],
-      [20, tx + 2, 'b'], [20, tx + 3, 'l'],
+      [24, tx - 1, 'm'], [24, tx, 'b'],
+      [23, tx, 'm'],     [23, tx + 1, 'b'],
+      [22, tx + 1, 'b'], [22, tx + 2, 'l'],
+      [21, tx + 2, 'b'], [21, tx + 3, 'l'],
+      [20, tx + 3, 'b'],
       [19, tx + 2, 'l'], [19, tx + 3, 'b'],
       [18, tx + 2, 'b'],
+      [17, tx + 2, 'l'],
     ];
     tailPts.forEach(([y, x, ch]) => set(y, x, ch));
 
-    // --- Sitting plump body (rows 15+by..25) ---
-    for (let y = 15 + by; y <= 25; y++) {
-      const halfSpan = y <= 17 + by ? 6 : y <= 22 ? 7 : 6;
-      for (let dx = 0; dx <= halfSpan; dx++) {
+    // --- Slimmer sitting body (narrow waist tapering neatly up to neck) ---
+    // Rows 15+by..25
+    const bodyHalfByRow = {
+      15: 4,
+      16: 4,
+      17: 5,
+      18: 5,
+      19: 5,
+      20: 5,
+      21: 6,
+      22: 6,
+      23: 5,
+      24: 5,
+      25: 5,
+    };
+    for (let ry = 15; ry <= 25; ry++) {
+      const y = ry + (ry <= 18 ? by : 0);
+      const half = bodyHalfByRow[ry] || 5;
+      for (let dx = 0; dx < half; dx++) {
         let ch = 'b';
-        if (dx === halfSpan) ch = 'm';
-        if (y >= 24) ch = 's';
-        if (y >= 22 && dx >= 5) ch = 's';
-        if (y <= 19 + by && dx <= 2) ch = 'h'; // soft plush chest bib
-        if (y === 20 + by && dx <= 1) ch = 'h';
-        if (y <= 18 + by && dx === 3) ch = 'l';
-        sym(y, 14 - dx, ch);
+        if (dx === half - 1) ch = 'm';
+        if (ry >= 24) ch = 's';
+        // Subtle front/left sheen (pure grey, zero white chest!)
+        if (ry >= 16 && ry <= 21 && dx <= 1) ch = 'b';
+        sym(y, 13 - dx, ch);
       }
+      // Left-side subtle directional lighting toward window
+      if (ry >= 16 && ry <= 22) set(y, 13 - (half - 1), 'l');
     }
 
-    // Little front paws seated neatly (rows 23..25)
-    sym(23, 12, 'l'); sym(23, 13, 'h'); sym(23, 14, 'm');
-    sym(24, 11, 'b'); sym(24, 12, 'h'); sym(24, 13, 'h'); sym(24, 14, 's');
-    sym(25, 11, 'm'); sym(25, 12, 'l'); sym(25, 13, 'l'); sym(25, 14, 's');
+    // Slender front legs seam & dainty grey paws (rows 20..25)
+    for (let y = 20; y <= 24; y++) {
+      set(y, 13, 'm');
+      set(y, 14, 'm');
+    }
+    sym(25, 11, 'b'); sym(25, 12, 'b'); sym(25, 13, 'm');
+    set(25, 10, 'm'); set(25, 17, 's');
+    // Tiny toe separation tick
+    set(25, 12, 's'); set(25, 15, 's');
 
-    // --- Round plush British Shorthair head (rows 3+by..16+by) ---
-    // Ears
+    // --- Slim elegant head (narrower cheeks, neat pointed ears) ---
+    const headXShift = purrTremble;
     const earTop = 2 + by;
-    // Left/Right pointed ears with soft rosy-grey inside
-    sym(earTop, 8, 'l');
-    sym(earTop + 1, 7, 'b'); sym(earTop + 1, 8, 'e'); sym(earTop + 1, 9, 'b');
-    sym(earTop + 2, 7, 'b'); sym(earTop + 2, 8, 'p'); sym(earTop + 2, 9, 'e'); sym(earTop + 2, 10, 'b');
-    sym(earTop + 3, 7, 'm'); sym(earTop + 3, 8, 'p'); sym(earTop + 3, 9, 'p'); sym(earTop + 3, 10, 'b'); sym(earTop + 3, 11, 'l');
+    const hSet = (y, x, ch) => set(y, x + headXShift, ch);
+    const hSym = (y, x, ch) => {
+      hSet(y, x, ch);
+      hSet(y, W - 1 - x, ch);
+    };
 
-    // Crown & plump cheeks
-    const headRows = [
-      [5, 8], [6, 9], [7, 9], [8, 10], [9, 10], [10, 11],
-      [11, 11], [12, 11], [13, 10], [14, 9], [15, 7]
+    // Pointed ears with subtle dark grey inner ear
+    hSym(earTop, 8, 'b');
+    hSym(earTop + 1, 7, 'b'); hSym(earTop + 1, 8, 'e'); hSym(earTop + 1, 9, 'b');
+    hSym(earTop + 2, 7, 'b'); hSym(earTop + 2, 8, 'e'); hSym(earTop + 2, 9, 'e'); hSym(earTop + 2, 10, 'b');
+    hSym(earTop + 3, 7, 'm'); hSym(earTop + 3, 8, 'e'); hSym(earTop + 3, 9, 'b'); hSym(earTop + 3, 10, 'b');
+
+    // Head rows (narrower & more refined than before!)
+    const headHalf = [
+      [5, 6],
+      [6, 7],
+      [7, 7],
+      [8, 8],
+      [9, 8],
+      [10, 8],
+      [11, 8],
+      [12, 7],
+      [13, 6],
+      [14, 5],
     ];
-    headRows.forEach(([ry, half]) => {
+    headHalf.forEach(([ry, half]) => {
       const y = ry + by;
-      for (let x = 14 - (half - 1); x <= 14; x++) {
+      for (let dx = 0; dx < half; dx++) {
         let ch = 'b';
-        if (ry <= 9 && x >= 11) ch = 'l';
-        if (ry >= 10 && ry <= 12 && x <= 7) ch = 'l'; // plump cheek highlight
-        if (ry >= 13 && x <= 8) ch = 'm';
-        if (ry === 15) ch = 'm';
-        sym(y, x, ch);
+        // Subtle top-left window lighting purely inside grey family
+        if (ry <= 7 && dx <= 3) ch = 'l';
+        if (ry >= 13 && dx >= 3) ch = 'm';
+        hSym(y, 13 - dx, ch);
       }
+      // Faint left-side light edge
+      if (ry >= 7 && ry <= 11) hSet(y, 13 - (half - 1), 'l');
+      // Soft right-side core shadow
+      if (ry >= 8 && ry <= 13) hSet(y, 14 + (half - 1), 'm');
     });
 
-    // Subtle classic British blue forehead lighting
-    sym(6 + by, 13, 'b');
-    sym(7 + by, 12, 'l');
-    sym(7 + by, 14, 'l');
-
-    // Soft silver-grey plush muzzle
-    rectSym(12, 12 + by, 14, 14 + by, 'h');
-    sym(13 + by, 11, 'h');
-    sym(14 + by, 13, 'h');
-
     // Eyes (rows 9+by..11+by)
-    if (happy) {
-      // Adorable ^ ^ smiling eyes
-      sym(10 + by, 9, 'k');
-      sym(9 + by, 10, 'k');
-      sym(9 + by, 11, 'k');
-      sym(10 + by, 12, 'k');
-      // Soft pink cheek blush
-      sym(12 + by, 8, 'r');
-      sym(12 + by, 9, 'r');
+    if (purr) {
+      // Cozy smiling squinted eyes ^ ^
+      hSym(10 + by, 8, 'k');
+      hSym(9 + by, 9, 'k');
+      hSym(9 + by, 10, 'k');
+      hSym(10 + by, 11, 'k');
+      // Tiny soft rosy blush on cheeks
+      hSym(11 + by, 8, 'r');
     } else if (blink) {
-      // Calm gentle blinking horizontal lines
-      sym(10 + by, 9, 'k');
-      sym(10 + by, 10, 'k');
-      sym(10 + by, 11, 'k');
-      sym(10 + by, 12, 'k');
+      hSym(10 + by, 8, 'k');
+      hSym(10 + by, 9, 'k');
+      hSym(10 + by, 10, 'k');
+      hSym(10 + by, 11, 'k');
     } else {
-      // Big round iconic amber-copper eyes with dark pupil & top-left 1px white sparkle!
       const drawEye = (x0) => {
-        set(9 + by, x0 + 0, 'g');
-        set(9 + by, x0 + 1, 'w');
-        set(9 + by, x0 + 2, 'q');
-        set(9 + by, x0 + 3, 'g');
+        hSet(9 + by, x0, 'g');
+        hSet(9 + by, x0 + 1, 'w');
+        hSet(9 + by, x0 + 2, 'q');
+        hSet(9 + by, x0 + 3, 'g');
 
-        set(10 + by, x0 + 0, 'y');
-        set(10 + by, x0 + 1, 'q');
-        set(10 + by, x0 + 2, 'q');
-        set(10 + by, x0 + 3, 'y');
+        hSet(10 + by, x0, 'y');
+        hSet(10 + by, x0 + 1, 'q');
+        hSet(10 + by, x0 + 2, 'q');
+        hSet(10 + by, x0 + 3, 'y');
 
-        set(11 + by, x0 + 0, 'g');
-        set(11 + by, x0 + 1, 'u');
-        set(11 + by, x0 + 2, 'u');
-        set(11 + by, x0 + 3, 'g');
+        hSet(11 + by, x0, 'g');
+        hSet(11 + by, x0 + 1, 'u');
+        hSet(11 + by, x0 + 2, 'u');
+        hSet(11 + by, x0 + 3, 'g');
       };
-      drawEye(9);
-      drawEye(17);
+      drawEye(8);
+      drawEye(16);
     }
 
-    // Charcoal inverted-triangle nose
-    sym(12 + by, 14, 'n');
-    set(12 + by, 13, 'n');
-    set(12 + by, 16, 'n');
+    // Small charcoal nose
+    hSet(12 + by, 13, 'n');
+    hSet(12 + by, 14, 'n');
 
     // Mouth
     if (meow) {
-      // Cute open "meow!" mouth with tiny rosy tongue
-      set(13 + by, 14, 'k'); set(13 + by, 15, 'k');
-      set(14 + by, 14, 'r'); set(14 + by, 15, 'r');
-      set(15 + by, 14, 'k'); set(15 + by, 15, 'k');
-      sym(12 + by, 8, 'r'); // excited rosy cheeks
+      hSet(13 + by, 13, 'r');
+      hSet(13 + by, 14, 'r');
+      hSet(14 + by, 13, 'k');
+      hSet(14 + by, 14, 'k');
     } else {
-      sym(13 + by, 14, 'k');
-      sym(14 + by, 13, 'k');
+      hSym(13 + by, 13, 'k');
+      hSym(13 + by, 12, 'm');
     }
 
-    // Crisp outer 4-connected outline (added BEFORE whiskers so whiskers float cleanly)
-    const copy = g.map((r) => r.slice());
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (copy[y][x] !== '.') continue;
-        const n4 = [
-          [y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1],
-        ];
-        if (n4.some(([ny, nx]) => ny >= 0 && ny < H && nx >= 0 && nx < W && copy[ny][nx] !== '.')) {
-          g[y][x] = 'k';
-        }
-      }
-    }
+    applyOutline(g, H, W);
 
-    // Delicate pale whiskers extending slightly outward
-    sym(11 + by, 2, 'f'); sym(11 + by, 3, 'f');
-    sym(13 + by, 2, 'f'); sym(13 + by, 3, 'f');
+    // Fine single-grey whiskers (subtle & graceful)
+    hSym(11 + by, 3, 'f'); hSym(11 + by, 4, 'f');
+    hSym(13 + by, 3, 'f'); hSym(13 + by, 4, 'f');
 
     return g.map((r) => r.join(''));
   }
 
-  // Cozy loaf / nap pose (32x20) inspired by the photo of the cat loafing on the plaid blanket
+  // Slimmer, peaceful monochrome grey loaf/nap pose (28x18, anchor [14, 17])
   function makeLoafFrame({ breath = 0 } = {}) {
-    const W = 32;
-    const H = 20;
+    const W = 28;
+    const H = 18;
     const g = Array.from({ length: H }, () => Array(W).fill('.'));
     const set = (y, x, ch) => {
       if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = ch;
@@ -238,88 +255,64 @@
 
     const by = breath;
 
-    // Rounded fluffy loaf body (rows 8..17)
-    for (let y = 9; y <= 17; y++) {
-      const startX = y <= 10 ? 7 : y >= 16 ? 5 : 4;
-      const endX = y <= 10 ? 25 : y >= 16 ? 27 : 28;
-      for (let x = startX; x <= endX; x++) {
-        let ch = 'b';
-        if (y <= 11 + by && x >= 11 && x <= 23) ch = 'l';
-        if (y >= 16) ch = 's';
-        if (x >= 26) ch = 'm';
-        if (y === 14 && x >= 19 && x <= 24) ch = 'm';
-        set(y, x, ch);
-      }
-    }
-    // Slight back breath lift
-    if (breath === 0) {
-      for (let x = 13; x <= 23; x++) set(8, x, x >= 15 && x <= 21 ? 'l' : 'b');
-    }
-
-    // Curled tail hugging the right flank
-    for (let x = 23; x <= 28; x++) set(15, x, 'm');
-    for (let x = 20; x <= 27; x++) set(16, x, 's');
-    set(14, 27, 'b'); set(14, 28, 'm'); set(13, 27, 'l');
-
-    // Cozy tucked front paws under chest
-    set(16, 6, 'h'); set(16, 7, 'h'); set(16, 8, 'l');
-    set(16, 11, 'h'); set(16, 12, 'h'); set(16, 13, 'l');
-    set(17, 6, 'l'); set(17, 7, 'l'); set(17, 8, 'm');
-    set(17, 11, 'l'); set(17, 12, 'l'); set(17, 13, 'm');
-
-    // Head resting forward-left (rows 4+by..14+by, cols 4..16)
-    // Ears
-    set(3 + by, 5, 'b'); set(3 + by, 13, 'b');
-    set(4 + by, 4, 'b'); set(4 + by, 5, 'e'); set(4 + by, 6, 'b');
-    set(4 + by, 12, 'b'); set(4 + by, 13, 'e'); set(4 + by, 14, 'b');
-    set(5 + by, 4, 'm'); set(5 + by, 5, 'p'); set(5 + by, 6, 'b');
-    set(5 + by, 12, 'b'); set(5 + by, 13, 'p'); set(5 + by, 14, 'm');
-
-    // Plump cheek & face
-    for (let y = 6 + by; y <= 14 + by; y++) {
-      const lx = y <= 7 + by || y >= 13 + by ? 4 : 3;
-      const rx = y <= 7 + by || y >= 13 + by ? 15 : 16;
+    // Slender tucked body
+    for (let y = 9; y <= 15; y++) {
+      const lx = y === 9 ? 7 : y >= 15 ? 5 : 4;
+      const rx = y === 9 ? 22 : y >= 15 ? 23 : 24;
       for (let x = lx; x <= rx; x++) {
         let ch = 'b';
-        if (y <= 8 + by && x >= 6 && x <= 13) ch = 'l';
-        if (y >= 11 + by && x >= 6 && x <= 12) ch = 'h';
-        if (y >= 13 + by) ch = 'm';
+        if (y <= 10 + by && x >= 11 && x <= 21) ch = 'l';
+        if (y >= 14) ch = 's';
+        if (x >= 22) ch = 'm';
+        set(y, x, ch);
+      }
+    }
+    if (breath === 0) {
+      for (let x = 13; x <= 21; x++) set(8, x, x <= 19 ? 'l' : 'b');
+    }
+
+    // Slender wrapped tail
+    for (let x = 19; x <= 24; x++) set(14, x, 'm');
+    set(13, 24, 'b'); set(12, 24, 'b'); set(11, 23, 'l');
+
+    // Neat grey tucked paws (no white!)
+    set(15, 6, 'b'); set(15, 7, 'b'); set(15, 8, 'm');
+    set(15, 11, 'b'); set(15, 12, 'b'); set(15, 13, 'm');
+
+    // Slim head resting forward-left
+    set(3 + by, 5, 'b'); set(3 + by, 11, 'b');
+    set(4 + by, 4, 'b'); set(4 + by, 5, 'e'); set(4 + by, 6, 'b');
+    set(4 + by, 10, 'b'); set(4 + by, 11, 'e'); set(4 + by, 12, 'b');
+    for (let y = 5 + by; y <= 12 + by; y++) {
+      const lx = y <= 6 + by || y >= 12 + by ? 4 : 3;
+      const rx = y <= 6 + by || y >= 12 + by ? 12 : 13;
+      for (let x = lx; x <= rx; x++) {
+        let ch = 'b';
+        if (y <= 7 + by && x >= 5 && x <= 10) ch = 'l';
+        if (y >= 11 + by) ch = 'm';
         set(y, x, ch);
       }
     }
 
-    // Peaceful closed sleeping eyes
-    set(10 + by, 5, 'k'); set(10 + by, 6, 'k'); set(10 + by, 7, 'k');
-    set(10 + by, 11, 'k'); set(10 + by, 12, 'k'); set(10 + by, 13, 'k');
+    // Sleeping closed eyes
+    set(9 + by, 5, 'k'); set(9 + by, 6, 'k');
+    set(9 + by, 10, 'k'); set(9 + by, 11, 'k');
+    set(10 + by, 8, 'n');
+    set(11 + by, 7, 'k'); set(11 + by, 8, 'k');
 
-    // Nose & tiny serene smile
-    set(11 + by, 9, 'n');
-    set(12 + by, 8, 'k'); set(12 + by, 9, 'k'); set(12 + by, 10, 'k');
+    applyOutline(g, H, W);
 
-    // Outline pass
-    const copy = g.map((r) => r.slice());
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (copy[y][x] !== '.') continue;
-        const n4 = [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]];
-        if (n4.some(([ny, nx]) => ny >= 0 && ny < H && nx >= 0 && nx < W && copy[ny][nx] !== '.')) {
-          g[y][x] = 'k';
-        }
-      }
-    }
-
-    // Delicate whiskers
+    set(10 + by, 1, 'f'); set(10 + by, 2, 'f');
     set(11 + by, 1, 'f'); set(11 + by, 2, 'f');
-    set(12 + by, 1, 'f'); set(12 + by, 2, 'f');
 
     return g.map((r) => r.join(''));
   }
 
-  // Side-view walking cycle facing RIGHT (34x26), 4 frames
-  // Far legs are 2 shades darker (s/m) vs near legs (b/l/h) for crisp stride readability!
+  // Slender side-view walking cat facing RIGHT (32x24, anchor [16, 23])
+  // Strictly monochrome grey; far legs are 2 shades darker ('s') for crisp stride readability
   function makeWalkFrame(phase) {
-    const W = 34;
-    const H = 26;
+    const W = 32;
+    const H = 24;
     const g = Array.from({ length: H }, () => Array(W).fill('.'));
     const set = (y, x, ch) => {
       if (y >= 0 && y < H && x >= 0 && x < W) g[y][x] = ch;
@@ -333,109 +326,86 @@
     const bob = phase === 1 || phase === 3 ? -1 : 0;
     const tailWag = [0, -1, 0, 1][phase];
 
-    // Leg offsets [frontNearX, backNearX, frontFarX, backFarX, liftMask]
     const strides = [
-      { fn: 20, bn: 10, ff: 17, bf: 13, fnLift: 0, bnLift: 0, ffLift: 1, bfLift: 1 },
-      { fn: 18, bn: 12, ff: 19, bf: 11, fnLift: 0, bnLift: 1, ffLift: 0, bfLift: 0 },
-      { fn: 16, bn: 14, ff: 21, bf: 9,  fnLift: 1, bnLift: 0, ffLift: 0, bfLift: 0 },
-      { fn: 19, bn: 11, ff: 17, bf: 13, fnLift: 0, bnLift: 0, ffLift: 1, bfLift: 0 },
+      { fn: 19, bn: 10, ff: 16, bf: 13, fnLift: 0, bnLift: 0, ffLift: 1, bfLift: 1 },
+      { fn: 17, bn: 12, ff: 18, bf: 11, fnLift: 0, bnLift: 1, ffLift: 0, bfLift: 0 },
+      { fn: 15, bn: 13, ff: 20, bf: 9,  fnLift: 1, bnLift: 0, ffLift: 0, bfLift: 0 },
+      { fn: 18, bn: 11, ff: 16, bf: 12, fnLift: 0, bnLift: 0, ffLift: 1, bfLift: 0 },
     ][phase];
 
-    // --- Far legs (drawn behind body, strictly darker shades s/m) ---
-    fillRect(strides.bf, 17 + bob, strides.bf + 2, 23 - strides.bfLift, 's');
-    set(23 - strides.bfLift, strides.bf + 2, 'm');
-    fillRect(strides.ff, 17 + bob, strides.ff + 2, 23 - strides.ffLift, 's');
-    set(23 - strides.ffLift, strides.ff + 2, 'm');
+    // --- Far legs (slender, dark grey shadow 's') ---
+    fillRect(strides.bf, 15 + bob, strides.bf + 1, 21 - strides.bfLift, 's');
+    set(21 - strides.bfLift, strides.bf + 2, 's');
+    fillRect(strides.ff, 15 + bob, strides.ff + 1, 21 - strides.ffLift, 's');
+    set(21 - strides.ffLift, strides.ff + 2, 's');
 
-    // --- Expressive raised fluffy tail ---
+    // --- Slender raised tail ---
     const tailPts = [
-      [13 + bob, 8, 'b'], [12 + bob, 7, 'b'], [11 + bob, 6, 'l'],
-      [10 + bob + tailWag, 5, 'b'], [9 + bob + tailWag, 4, 'l'],
-      [8 + bob + tailWag, 4, 'b'], [7 + bob + tailWag, 5, 'l'],
-      [6 + bob + tailWag, 5, 'b'],
-      [13 + bob, 7, 'm'], [12 + bob, 6, 'm'], [11 + bob, 5, 'm'],
-      [10 + bob + tailWag, 4, 'm'], [9 + bob + tailWag, 3, 'm'],
+      [12 + bob, 8, 'b'], [11 + bob, 7, 'b'], [10 + bob, 6, 'l'],
+      [9 + bob + tailWag, 5, 'b'], [8 + bob + tailWag, 4, 'l'],
+      [7 + bob + tailWag, 4, 'b'], [6 + bob + tailWag, 5, 'l'],
+      [12 + bob, 7, 'm'], [11 + bob, 6, 'm'], [10 + bob, 5, 'm'],
     ];
     tailPts.forEach(([y, x, ch]) => set(y, x, ch));
 
-    // --- Plump torso (rows 11+bob..18+bob, cols 8..22) ---
-    for (let y = 11 + bob; y <= 18 + bob; y++) {
-      const lx = y === 11 + bob || y === 18 + bob ? 10 : 8;
-      const rx = y === 11 + bob || y === 18 + bob ? 21 : 22;
+    // --- Lean graceful torso (narrower vertically: rows 11+bob..15+bob) ---
+    for (let y = 11 + bob; y <= 15 + bob; y++) {
+      const lx = y === 11 + bob || y === 15 + bob ? 10 : 8;
+      const rx = y === 11 + bob || y === 15 + bob ? 20 : 21;
       for (let x = lx; x <= rx; x++) {
         let ch = 'b';
-        if (y <= 13 + bob && x >= 11 && x <= 20) ch = 'l';
-        if (y >= 17 + bob) ch = 'm';
-        if (x >= 19 && y >= 13 + bob && y <= 16 + bob) ch = 'h'; // plush chest
+        if (y <= 12 + bob && x >= 11 && x <= 19) ch = 'l';
+        if (y === 15 + bob) ch = 'm';
         set(y, x, ch);
       }
     }
 
-    // --- Near legs (brighter fur b/l + tiny pale paw tip h) ---
-    fillRect(strides.bn, 17 + bob, strides.bn + 2, 22 - strides.bnLift, 'b');
-    set(23 - strides.bnLift, strides.bn, 'b');
-    set(23 - strides.bnLift, strides.bn + 1, 'l');
-    set(23 - strides.bnLift, strides.bn + 2, 'h');
+    // --- Near legs (slender, main grey 'b' — NO white paws!) ---
+    fillRect(strides.bn, 15 + bob, strides.bn + 1, 21 - strides.bnLift, 'b');
+    set(21 - strides.bnLift, strides.bn + 2, 'b');
+    set(15 + bob, strides.bn, 'l');
 
-    fillRect(strides.fn, 17 + bob, strides.fn + 2, 22 - strides.fnLift, 'b');
-    set(23 - strides.fnLift, strides.fn, 'b');
-    set(23 - strides.fnLift, strides.fn + 1, 'l');
-    set(23 - strides.fnLift, strides.fn + 2, 'h');
+    fillRect(strides.fn, 15 + bob, strides.fn + 1, 21 - strides.fnLift, 'b');
+    set(21 - strides.fnLift, strides.fn + 2, 'b');
+    set(15 + bob, strides.fn, 'l');
 
-    // --- Head facing RIGHT (cols 18..29, rows 3+bob..13+bob) ---
-    // Far ear (slightly darker)
-    set(2 + bob, 25, 'm');
-    set(3 + bob, 24, 'm'); set(3 + bob, 25, 'e'); set(3 + bob, 26, 'm');
-    set(4 + bob, 24, 'm'); set(4 + bob, 25, 'e');
-
-    // Near ear
+    // --- Slim profile head facing RIGHT ---
+    set(2 + bob, 24, 'm');
+    set(3 + bob, 23, 'm'); set(3 + bob, 24, 'e');
     set(2 + bob, 20, 'b');
-    set(3 + bob, 19, 'b'); set(3 + bob, 20, 'p'); set(3 + bob, 21, 'b');
-    set(4 + bob, 19, 'b'); set(4 + bob, 20, 'p'); set(4 + bob, 21, 'l');
+    set(3 + bob, 19, 'b'); set(3 + bob, 20, 'e'); set(3 + bob, 21, 'b');
+    set(4 + bob, 19, 'b'); set(4 + bob, 20, 'e'); set(4 + bob, 21, 'l');
 
-    // Round plump side-facing head
-    for (let y = 5 + bob; y <= 13 + bob; y++) {
-      const lx = y === 5 + bob || y === 13 + bob ? 20 : 18;
-      const rx = y === 5 + bob || y === 13 + bob ? 28 : 29;
+    for (let y = 5 + bob; y <= 11 + bob; y++) {
+      const lx = y === 5 + bob || y === 11 + bob ? 20 : 18;
+      const rx = y === 5 + bob || y === 11 + bob ? 26 : 27;
       for (let x = lx; x <= rx; x++) {
         let ch = 'b';
-        if (y <= 7 + bob && x >= 21 && x <= 26) ch = 'l';
-        if (y >= 10 + bob && x >= 25) ch = 'h'; // side muzzle pad
-        if (y === 13 + bob) ch = 'm';
+        if (y <= 6 + bob && x >= 20 && x <= 25) ch = 'l';
+        if (y === 11 + bob) ch = 'm';
         set(y, x, ch);
       }
     }
 
-    // Iconic round amber eye in side profile (cols 24..27, rows 8+bob..10+bob)
-    set(8 + bob, 25, 'w'); set(8 + bob, 26, 'q'); set(8 + bob, 27, 'g');
-    set(9 + bob, 25, 'y'); set(9 + bob, 26, 'q'); set(9 + bob, 27, 'y');
-    set(10 + bob, 25, 'g'); set(10 + bob, 26, 'u'); set(10 + bob, 27, 'g');
+    // Amber-copper eye in side profile
+    set(7 + bob, 23, 'w'); set(7 + bob, 24, 'q'); set(7 + bob, 25, 'g');
+    set(8 + bob, 23, 'y'); set(8 + bob, 24, 'q'); set(8 + bob, 25, 'y');
+    set(9 + bob, 23, 'g'); set(9 + bob, 24, 'u'); set(9 + bob, 25, 'g');
 
-    // Charcoal nose tip & cute tiny smile
-    set(10 + bob, 29, 'n');
-    set(11 + bob, 29, 'k');
-    set(12 + bob, 28, 'k');
+    // Nose & tiny mouth
+    set(9 + bob, 27, 'n');
+    set(10 + bob, 26, 'k');
 
-    // Outline pass
-    const copy = g.map((r) => r.slice());
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        if (copy[y][x] !== '.') continue;
-        const n4 = [[y - 1, x], [y + 1, x], [y, x - 1], [y, x + 1]];
-        if (n4.some(([ny, nx]) => ny >= 0 && ny < H && nx >= 0 && nx < W && copy[ny][nx] !== '.')) {
-          g[y][x] = 'k';
-        }
-      }
-    }
+    applyOutline(g, H, W);
 
-    // Delicate forward whiskers
-    set(10 + bob, 31, 'f'); set(10 + bob, 32, 'f');
-    set(12 + bob, 31, 'f'); set(12 + bob, 32, 'f');
+    // Subtle grey whiskers
+    set(9 + bob, 29, 'f'); set(9 + bob, 30, 'f');
+    set(11 + bob, 29, 'f'); set(11 + bob, 30, 'f');
 
     return g.map((r) => r.join(''));
   }
 
-  // Small crisp FX / Prop pixel specs
+  // FX / Props
   const FX_SPECS = {
     heart: {
       w: 9, h: 8, palette: FX_PALETTE,
@@ -555,12 +525,74 @@
     return c;
   }
 
-  function bakeClip(frames, palette, anchor) {
+  /**
+   * Build pixel-exact directional rim/key light masks for a sprite frame.
+   * Only fur pixels (b/l/m) are eligible so eyes, nose, outline remain razor-clean!
+   */
+  function bakeRimMasks(rows) {
+    const h = rows.length;
+    const w = rows[0].length;
+
+    const leftCanvas = document.createElement('canvas');
+    leftCanvas.width = w;
+    leftCanvas.height = h;
+    const lCtx = leftCanvas.getContext('2d');
+
+    const rightCanvas = document.createElement('canvas');
+    rightCanvas.width = w;
+    rightCanvas.height = h;
+    const rCtx = rightCanvas.getContext('2d');
+
+    lCtx.fillStyle = '#FFFFFF';
+    rCtx.fillStyle = '#FFFFFF';
+
+    const isSolid = (y, x) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] !== '.' && rows[y][x] !== 'k';
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const ch = rows[y][x];
+        if (!FUR_LIT_CHARS.has(ch)) continue;
+
+        // Top / Left window sunlight rim (plus forehead/crown wash for dramatic 32-bit bounce)
+        const openLeft = !isSolid(y, x - 1) || !isSolid(y, x - 2);
+        const openTop = !isSolid(y - 1, x);
+        if (openLeft || openTop) {
+          lCtx.globalAlpha = (openTop && openLeft) ? 1.0 : openTop ? 0.85 : 0.72;
+          lCtx.fillRect(x, y, 1, 1);
+        }
+
+        // Right-side warm interior lamp bounce rim
+        const openRight = !isSolid(y, x + 1);
+        if (openRight && x > w * 0.48) {
+          rCtx.globalAlpha = 0.85;
+          rCtx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+
+    return { rimLeft: leftCanvas, rimRight: rightCanvas };
+  }
+
+  function tintMask(maskCanvas, color) {
+    const t = document.createElement('canvas');
+    t.width = maskCanvas.width;
+    t.height = maskCanvas.height;
+    const ctx = t.getContext('2d');
+    ctx.drawImage(maskCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, t.width, t.height);
+    return t;
+  }
+
+  function bakeClip(frames, palette, anchor, withLighting = false) {
     return {
       anchor,
       w: frames[0][0].length,
       h: frames[0].length,
       frames: frames.map((rows) => bakeCanvas(rows, palette)),
+      masks: withLighting ? frames.map((rows) => bakeRimMasks(rows)) : null,
+      tintCache: withLighting ? new Map() : null,
     };
   }
 
@@ -568,21 +600,21 @@
 
   function getSprites() {
     if (cache) return cache;
-    const sit0 = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 0 }), 30, 28);
-    const sit1 = normalizeGrid(makeSitFrame({ breath: 1, tailShift: 0 }), 30, 28);
-    const sitBlink = normalizeGrid(makeSitFrame({ breath: 0, blink: true, tailShift: 1 }), 30, 28);
-    const sitWag = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 1 }), 30, 28);
+    const sit0 = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 0 }), 28, 28);
+    const sit1 = normalizeGrid(makeSitFrame({ breath: 1, tailShift: 0 }), 28, 28);
+    const sitBlink = normalizeGrid(makeSitFrame({ breath: 0, blink: true, tailShift: 1 }), 28, 28);
+    const sitWag = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 1 }), 28, 28);
 
-    const happy0 = normalizeGrid(makeSitFrame({ breath: 0, happy: true, tailShift: 0 }), 30, 28);
-    const happy1 = normalizeGrid(makeSitFrame({ breath: 1, happy: true, tailShift: 1 }), 30, 28);
+    const purr0 = normalizeGrid(makeSitFrame({ breath: 0, purr: true, tailShift: 0, purrTremble: 0 }), 28, 28);
+    const purr1 = normalizeGrid(makeSitFrame({ breath: 1, purr: true, tailShift: 1, purrTremble: 0 }), 28, 28);
 
-    const meow0 = normalizeGrid(makeSitFrame({ breath: 0, meow: true, tailShift: 1 }), 30, 28);
-    const meow1 = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 0 }), 30, 28);
+    const meow0 = normalizeGrid(makeSitFrame({ breath: 0, meow: true, tailShift: 1 }), 28, 28);
+    const meow1 = normalizeGrid(makeSitFrame({ breath: 0, tailShift: 0 }), 28, 28);
 
-    const loaf0 = normalizeGrid(makeLoafFrame({ breath: 0 }), 32, 20);
-    const loaf1 = normalizeGrid(makeLoafFrame({ breath: 1 }), 32, 20);
+    const loaf0 = normalizeGrid(makeLoafFrame({ breath: 0 }), 28, 18);
+    const loaf1 = normalizeGrid(makeLoafFrame({ breath: 1 }), 28, 18);
 
-    const walkFrames = [0, 1, 2, 3].map((p) => normalizeGrid(makeWalkFrame(p), 34, 26));
+    const walkFrames = [0, 1, 2, 3].map((p) => normalizeGrid(makeWalkFrame(p), 32, 24));
 
     const fx = {};
     Object.entries(FX_SPECS).forEach(([key, spec]) => {
@@ -591,11 +623,11 @@
 
     cache = {
       cat: {
-        idle_sit: bakeClip([sit0, sit0, sit1, sitWag, sitBlink, sit0], CAT_PALETTE, [15, 27]),
-        happy: bakeClip([happy0, happy1], CAT_PALETTE, [15, 27]),
-        meow: bakeClip([meow0, meow1], CAT_PALETTE, [15, 27]),
-        loaf_nap: bakeClip([loaf0, loaf1], CAT_PALETTE, [16, 19]),
-        walk: bakeClip(walkFrames, CAT_PALETTE, [17, 25]),
+        idle_sit: bakeClip([sit0, sit0, sit1, sitWag, sitBlink, sit0], CAT_PALETTE, [14, 27], true),
+        purr: bakeClip([purr0, purr1], CAT_PALETTE, [14, 27], true),
+        meow: bakeClip([meow0, meow1], CAT_PALETTE, [14, 27], true),
+        loaf_nap: bakeClip([loaf0, loaf1], CAT_PALETTE, [14, 17], true),
+        walk: bakeClip(walkFrames, CAT_PALETTE, [16, 23], true),
       },
       fx,
       palette: CAT_PALETTE,
@@ -603,8 +635,19 @@
     return cache;
   }
 
+  function getTintedMask(clip, frameIdx, side, color) {
+    const key = `${frameIdx}:${side}:${color}`;
+    let cached = clip.tintCache.get(key);
+    if (!cached) {
+      cached = tintMask(clip.masks[frameIdx][side], color);
+      clip.tintCache.set(key, cached);
+    }
+    return cached;
+  }
+
   function drawClipFrame(ctx, clip, frameIdx, anchorX, anchorY, { scale = 1, flipX = false } = {}) {
-    const img = clip.frames[frameIdx % clip.frames.length];
+    const idx = frameIdx % clip.frames.length;
+    const img = clip.frames[idx];
     const dw = Math.round(clip.w * scale);
     const dh = Math.round(clip.h * scale);
     const ox = Math.round(clip.anchor[0] * scale);
@@ -622,9 +665,61 @@
     ctx.restore();
   }
 
+  /**
+   * Draw sprite frame PLUS live directional window sunlight and warm cabin lamp rim highlights.
+   * Rim sides stay world-space accurate even when flipX is true!
+   */
+  function drawLitClipFrame(ctx, clip, frameIdx, anchorX, anchorY, opts = {}) {
+    const {
+      scale = 1,
+      flipX = false,
+      sunColor = '#FFF5CC',
+      sunAlpha = 0,
+      warmColor = '#FFD18A',
+      warmAlpha = 0,
+    } = opts;
+
+    const idx = frameIdx % clip.frames.length;
+    const dw = Math.round(clip.w * scale);
+    const dh = Math.round(clip.h * scale);
+    const ox = Math.round(clip.anchor[0] * scale);
+    const oy = Math.round(clip.anchor[1] * scale);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (flipX) {
+      ctx.translate(Math.round(anchorX), Math.round(anchorY - oy));
+      ctx.scale(-1, 1);
+      ctx.drawImage(clip.frames[idx], -ox, 0, dw, dh);
+      if (clip.masks && sunAlpha > 0.02) {
+        // World-left sunlight maps to sprite-right rim when flipped horizontally
+        ctx.globalAlpha = Math.min(0.75, sunAlpha);
+        ctx.drawImage(getTintedMask(clip, idx, 'rimRight', sunColor), -ox, 0, dw, dh);
+      }
+      if (clip.masks && warmAlpha > 0.02) {
+        ctx.globalAlpha = Math.min(0.55, warmAlpha);
+        ctx.drawImage(getTintedMask(clip, idx, 'rimLeft', warmColor), -ox, 0, dw, dh);
+      }
+    } else {
+      const dx = Math.round(anchorX - ox);
+      const dy = Math.round(anchorY - oy);
+      ctx.drawImage(clip.frames[idx], dx, dy, dw, dh);
+      if (clip.masks && sunAlpha > 0.02) {
+        ctx.globalAlpha = Math.min(0.75, sunAlpha);
+        ctx.drawImage(getTintedMask(clip, idx, 'rimLeft', sunColor), dx, dy, dw, dh);
+      }
+      if (clip.masks && warmAlpha > 0.02) {
+        ctx.globalAlpha = Math.min(0.55, warmAlpha);
+        ctx.drawImage(getTintedMask(clip, idx, 'rimRight', warmColor), dx, dy, dw, dh);
+      }
+    }
+    ctx.restore();
+  }
+
   window.PixelSprites = {
     getSprites,
     drawClipFrame,
+    drawLitClipFrame,
     CAT_PALETTE,
   };
 })();

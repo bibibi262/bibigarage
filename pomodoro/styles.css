@@ -378,6 +378,45 @@ body.is-break .badge-dot {
   }
 }
 
+/* Scene Switcher Bar (Sky / Ocean / Snow) */
+.scene-switcher {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.scene-btn {
+  height: 36px;
+  border-radius: 9px;
+  border: 2px solid #b9d4f7;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(37, 72, 120, 0.12);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.scene-btn:hover:not(.active) {
+  background: #e5f0ff;
+  color: var(--blue-dark);
+}
+
+.scene-btn.active {
+  background: linear-gradient(180deg, #3290ff 0%, #1670f5 100%);
+  color: #ffffff;
+  border-color: var(--pixel-border);
+  box-shadow: 0 3px 0 var(--blue-dark), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.scene-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(37, 72, 120, 0.16);
+}
+
 /* Current task pill */
 .active-task-pill {
   max-width: 100%;
