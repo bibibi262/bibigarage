@@ -20,8 +20,25 @@
   const CAT_DOOR_X = 276;
   const CAT_OFFSCREEN_X = 338;
 
-  // Window bounds (thick recessed wooden frame)
-  const WIN = { x: 84, y: 26, w: 126, h: 68 };
+  // Window bounds (thick recessed wooden frame, leaving clean wall space for digital clock)
+  const WIN = { x: 84, y: 26, w: 120, h: 68 };
+
+  // Digital wall clock bounds (between window right frame at 208 and door frame at 245)
+  const CLOCK = { x: 211, y: 39, w: 32, h: 17 };
+
+  // Crisp 4x7 pixel bitmap font for real-time digital clock HH:MM (zero anti-aliasing!)
+  const DIGIT_4X7 = {
+    '0': ['0110', '1001', '1001', '1001', '1001', '1001', '0110'],
+    '1': ['0010', '0110', '0010', '0010', '0010', '0010', '0111'],
+    '2': ['0110', '1001', '0001', '0010', '0100', '1000', '1111'],
+    '3': ['1110', '0001', '0001', '0110', '0001', '0001', '1110'],
+    '4': ['1001', '1001', '1001', '1111', '0001', '0001', '0001'],
+    '5': ['1111', '1000', '1000', '1110', '0001', '0001', '1110'],
+    '6': ['0110', '1000', '1000', '1110', '1001', '1001', '0110'],
+    '7': ['1111', '0001', '0001', '0010', '0100', '0100', '0100'],
+    '8': ['0110', '1001', '1001', '0110', '1001', '1001', '0110'],
+    '9': ['0110', '1001', '1001', '0111', '0001', '0001', '0110'],
+  };
 
   const MEOW_LINES = [
     '喵～陪你专注呢！',
@@ -205,6 +222,22 @@
   function px(x, y, w, h, color) {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  // Integer scanline pixel ellipse (zero vector anti-aliasing!)
+  function fillPixelEllipse(cx, cy, rx, ry, color) {
+    ctx.fillStyle = color;
+    const icx = Math.round(cx);
+    const icy = Math.round(cy);
+    const irx = Math.round(rx);
+    const iry = Math.round(ry);
+    for (let dy = -iry; dy <= iry; dy++) {
+      const ratio = dy / (iry + 0.35);
+      const halfW = Math.round(irx * Math.sqrt(Math.max(0, 1 - ratio * ratio)));
+      if (halfW > 0) {
+        ctx.fillRect(icx - halfW, icy + dy, halfW * 2, 1);
+      }
+    }
   }
 
   function getEnv() {
@@ -651,8 +684,8 @@
     px(31 - leafSway, 104, 8, 6, '#62BA73');
     px(23 + leafSway, 101, 7, 7, '#58B572');
 
-    // Wall Clock right of window
-    drawWallClock(228, 46, t);
+    // Digital wall clock right of window (real local time!)
+    drawWallClock(t);
 
     // Desk under window with directional right-down cast shadow
     px(96, 134, 102, 7, 'rgba(44, 26, 14, 0.24)');
@@ -720,66 +753,144 @@
     drawCabinDoor(t, env);
   }
 
-  function drawWallClock(cx, cy, t) {
-    px(cx - 10, cy - 10, 24, 22, 'rgba(38, 24, 16, 0.2)'); // clock shadow
-    px(cx - 10, cy - 12, 20, 24, '#2B85FF');
-    px(cx - 12, cy - 10, 24, 20, '#2B85FF');
-    px(cx - 8, cy - 10, 16, 20, '#FFFFFF');
-    px(cx - 10, cy - 8, 20, 16, '#FFFFFF');
-    px(cx - 1, cy - 8, 2, 2, '#78AEEF');
-    px(cx - 1, cy + 6, 2, 2, '#78AEEF');
-    px(cx - 8, cy - 1, 2, 2, '#78AEEF');
-    px(cx + 6, cy - 1, 2, 2, '#78AEEF');
-    const angle = mode === 'focus' ? t * 0.45 : t * 0.15;
-    ctx.strokeStyle = '#1E3557';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(Math.round(cx + Math.sin(angle) * 6), Math.round(cy - Math.cos(angle) * 6));
-    ctx.stroke();
-    px(cx - 1, cy - 1, 2, 2, '#2B85FF');
+  function drawPixelDigit(ch, ox, oy, mainColor, topColor) {
+    const rows = DIGIT_4X7[ch];
+    if (!rows) return;
+    for (let r = 0; r < rows.length; r++) {
+      const line = rows[r];
+      for (let c = 0; c < line.length; c++) {
+        if (line[c] === '1') {
+          px(ox + c, oy + r, 1, 1, r === 0 ? topColor : mainColor);
+        }
+      }
+    }
+  }
+
+  function drawWallClock(t) {
+    const { x, y, w, h } = CLOCK;
+
+    // Crisp pixel cast shadow (bottom-right, matching window light direction)
+    px(x + 2, y + 2, w, h, 'rgba(38, 24, 16, 0.22)');
+
+    // Rounded pixel frame outline (deep slate-navy)
+    px(x + 1, y, w - 2, h, '#1E3557');
+    px(x, y + 1, w, h - 2, '#1E3557');
+
+    // Crisp white & ice-blue bevelled housing
+    px(x + 1, y + 1, w - 2, h - 2, '#FFFFFF');
+    px(x + 1, y + h - 3, w - 2, 2, '#C8DDF7');
+    px(x + 2, y + 1, w - 4, 1, '#FFFFFF');
+
+    // Recessed midnight-blue LED display (26x11 inside)
+    const sx = x + 3;
+    const sy = y + 3;
+    const sw = w - 6; // 26
+    const sh = h - 6; // 11
+    px(sx, sy, sw, sh, '#102038');
+    // Subtle dark inner bezel + faint glass reflection bar at top
+    px(sx, sy, sw, 1, '#0B1728');
+    px(sx, sy + 1, sw, 1, '#1A3152');
+    px(sx + 1, sy + sh - 1, sw - 2, 1, '#172C4A');
+
+    // Subtle screen glow underneath clock housing during night longBreak
+    if (mode === 'longBreak') {
+      px(x + 3, y + h, w - 6, 2, 'rgba(124, 232, 255, 0.18)');
+    }
+
+    // Real local time HH:MM (24-hour format, zero-padded)
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const colonOn = now.getSeconds() % 2 === 0;
+
+    const digitMain = mode === 'longBreak' ? '#9BF2FF' : '#7CE8FF';
+    const digitTop = '#E8FDFF';
+
+    // Centered layout inside 26px display: 4+1+4 + 2 + 1 + 2 + 4+1+4 = 23px (margin 1px left, 2px right)
+    const dy = sy + 2;
+    drawPixelDigit(hh[0], sx + 1, dy, digitMain, digitTop);
+    drawPixelDigit(hh[1], sx + 6, dy, digitMain, digitTop);
+
+    // Blinking colon ':'
+    if (colonOn) {
+      px(sx + 12, dy + 2, 1, 1, digitTop);
+      px(sx + 12, dy + 5, 1, 1, digitMain);
+    }
+
+    drawPixelDigit(mm[0], sx + 15, dy, digitMain, digitTop);
+    drawPixelDigit(mm[1], sx + 20, dy, digitMain, digitTop);
   }
 
   function drawCentralRug(t) {
     const rx = CAT_CENTER_X;
     const ry = 171;
-    ctx.fillStyle = 'rgba(52, 32, 18, 0.20)';
-    ctx.beginPath();
-    ctx.ellipse(rx + 2, ry + 4, 52, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
 
-    ctx.fillStyle = '#2579F5';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, 49, 15, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 1. Directional pixel contact shadow (offset down-right away from window light)
+    fillPixelEllipse(rx + 2, ry + 3, 51, 16, 'rgba(46, 28, 16, 0.22)');
 
-    ctx.fillStyle = '#F6FAFF';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, 43, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 2. Crisp 1px deep-blue pixel outline
+    fillPixelEllipse(rx, ry, 50, 15, '#1E3F73');
 
-    ctx.fillStyle = '#CFE4FF';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, 34, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 3. Main blue braided outer band
+    fillPixelEllipse(rx, ry, 48, 14, '#2579F5');
 
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, 18, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Subtle crisp braided pixel stitch dots along outer blue band
+    for (let dx = -44; dx <= 44; dx += 4) {
+      const ratio = dx / 44;
+      const edgeY = Math.round(12 * Math.sqrt(Math.max(0, 1 - ratio * ratio)));
+      if (Math.abs(dx) % 8 === 0) {
+        px(rx + dx, ry - edgeY, 2, 1, '#5FA8FF');
+        px(rx + dx, ry + edgeY, 2, 1, '#1B5FC7');
+      }
+    }
 
+    // 4. Crisp pure-white braided ring
+    fillPixelEllipse(rx, ry, 42, 11, '#F7FBFF');
+
+    // 5. Sky-blue inner oval
+    fillPixelEllipse(rx, ry, 34, 8, '#C5E0FF');
+
+    // Crisp woven diamond pixel texture inside sky-blue zone
+    for (let x = rx - 28; x <= rx + 28; x += 6) {
+      px(x, ry - 4, 2, 1, '#9CC7FA');
+      px(x + 3, ry - 1, 2, 1, '#9CC7FA');
+      px(x, ry + 3, 2, 1, '#9CC7FA');
+    }
+
+    // 6. Center pure-white diamond stitch medallion
+    fillPixelEllipse(rx, ry, 18, 4, '#FFFFFF');
+    px(rx - 4, ry, 8, 1, '#9CC7FA');
+    px(rx - 1, ry - 1, 2, 3, '#9CC7FA');
+
+    // 7. Crisp pixel corner brackets prompting user to tap rug center before cat enters
     if (catState === 'absent' || (catState === 'away' && mode === 'focus')) {
-      const pulse = (Math.sin(t * 4) + 1) * 0.5;
-      ctx.save();
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.48 + pulse * 0.48})`;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.ellipse(rx, ry, 30 + pulse * 6, 8 + pulse * 2, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      const bob = Math.round(Math.sin(t * 4) * 1.5);
+      const bx = 34 + bob;
+      const by = 11 + Math.round(bob * 0.4);
+      const c = '#FFFFFF';
+      const s = '#1E3F73';
+      // Top-left pixel bracket
+      px(rx - bx - 1, ry - by - 1, 7, 3, s);
+      px(rx - bx - 1, ry - by - 1, 3, 5, s);
+      px(rx - bx, ry - by, 5, 1, c);
+      px(rx - bx, ry - by, 1, 3, c);
+      // Top-right pixel bracket
+      px(rx + bx - 6, ry - by - 1, 7, 3, s);
+      px(rx + bx - 2, ry - by - 1, 3, 5, s);
+      px(rx + bx - 5, ry - by, 5, 1, c);
+      px(rx + bx - 1, ry - by, 1, 3, c);
+      // Bottom-left pixel bracket
+      px(rx - bx - 1, ry + by - 1, 7, 3, s);
+      px(rx - bx - 1, ry + by - 3, 3, 5, s);
+      px(rx - bx, ry + by, 5, 1, c);
+      px(rx - bx, ry + by - 2, 1, 3, c);
+      // Bottom-right pixel bracket
+      px(rx + bx - 6, ry + by - 1, 7, 3, s);
+      px(rx + bx - 2, ry + by - 3, 3, 5, s);
+      px(rx + bx - 5, ry + by, 5, 1, c);
+      px(rx + bx - 1, ry + by - 2, 1, 3, c);
 
-      const spY = 147 + Math.round(Math.sin(t * 3.8) * 3);
+      const spY = 146 + Math.round(Math.sin(t * 3.8) * 3);
       ctx.drawImage(window.PixelSprites.getSprites().fx.sparkle, rx - 3, spY);
     }
   }
@@ -885,27 +996,23 @@
     const sunAlpha = env.sunStrength * beamFactor;
     const warmAlpha = env.warmStrength * (catX > 130 ? 0.95 : 0.55);
 
-    // 1. Directional cast shadow extending right-downward away from the window light
-    ctx.save();
-    ctx.fillStyle = `rgba(26, 36, 56, ${(0.20 * beamFactor + 0.08).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.ellipse(
-      Math.round(catX + 10),
+    // 1. Crisp pixel directional cast shadow extending right-downward away from window light
+    fillPixelEllipse(
+      catX + 10,
       CAT_CENTER_Y + 3,
-      catState === 'loaf_nap' ? 28 : 24,
-      6,
-      0.08,
-      0,
-      Math.PI * 2
+      catState === 'loaf_nap' ? 26 : 22,
+      5,
+      `rgba(26, 36, 56, ${(0.20 * beamFactor + 0.08).toFixed(2)})`
     );
-    ctx.fill();
 
-    // 2. Crisp dark contact shadow right under the paws
-    ctx.fillStyle = 'rgba(20, 28, 44, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(Math.round(catX), CAT_CENTER_Y + 1, catState === 'loaf_nap' ? 22 : 17, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    // 2. Crisp pixel dark contact shadow right under the paws
+    fillPixelEllipse(
+      catX,
+      CAT_CENTER_Y + 1,
+      catState === 'loaf_nap' ? 21 : 16,
+      4,
+      'rgba(20, 28, 44, 0.34)'
+    );
 
     const lightOpts = {
       scale: CAT_SCALE,
@@ -1095,6 +1202,15 @@
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * W;
     const y = ((event.clientY - rect.top) / rect.height) * H;
+
+    // Digital wall clock (clickable easter egg showing exact local time!)
+    if (x >= CLOCK.x - 2 && x <= CLOCK.x + CLOCK.w + 2 && y >= CLOCK.y - 2 && y <= CLOCK.y + CLOCK.h + 2) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      showBubble(`现在是 ${hh}:${mm}，稳稳按自己的节奏来喵～`, 2400);
+      return;
+    }
 
     // Desk mug
     if (x >= 142 && x <= 165 && y >= 92 && y <= 116) {

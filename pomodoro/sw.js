@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bibi-pomodoro-v4';
+const CACHE_NAME = 'bibi-pomodoro-v5';
 const ASSETS = [
   './',
   './index.html',
